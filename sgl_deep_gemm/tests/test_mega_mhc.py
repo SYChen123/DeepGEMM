@@ -233,7 +233,7 @@ def check_correctness(actual, reference, case):
     return max_diffs
 
 
-@test_filter(lambda: get_arch_major() == 10)
+@test_filter(lambda: get_arch_major() in (9, 10))
 @torch.no_grad()
 def test_mega_mhc_api_contract() -> None:
     def check_outputs(outputs, expected, label):
@@ -361,7 +361,7 @@ def test_mega_mhc_api_contract() -> None:
                 check_outputs(eager_outputs, eager_expected, f'Eager between replays: {replay_idx}')
 
 
-@test_filter(lambda: get_arch_major() == 10)
+@test_filter(lambda: get_arch_major() in (9, 10))
 @torch.no_grad()
 def test_mega_mhc() -> None:
     print('Testing Mega shifted mHC:')
@@ -400,7 +400,7 @@ def test_mega_mhc() -> None:
     print()
 
 
-@test_filter(lambda: get_arch_major() == 10)
+@test_filter(lambda: get_arch_major() in (9, 10))
 @torch.no_grad()
 def test_mega_mhc_flashinfer_sf() -> None:
     print('Testing Mega mHC with FlashInfer 128x4 SF:')
