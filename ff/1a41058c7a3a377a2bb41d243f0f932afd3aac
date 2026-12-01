@@ -1,0 +1,19 @@
+tests/test_sm90_mega_gate.py
+  s_837874f3b2405a::t_5dbc4f3c377843 44-52,167,170,172,174-178,188-195,197,201-229,241,440-449,460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff1a41058c7a3a377a2bb41d243f0f932afd3aac",
+  "prompts": {},
+  "sessions": {
+    "s_837874f3b2405a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eeb2-4cac-7272-b132-8d2c72ec8d1f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  }
+}
