@@ -1,0 +1,27 @@
+csrc/apis/mega_mhc_inference.hpp
+  s_837874f3b2405a::t_ef0908af76e029 249-256,259-266
+deep_gemm/include/deep_gemm/impls/sm90_mega_mhc_inference.cuh
+  s_837874f3b2405a::t_17439d106e84c5 163
+  s_837874f3b2405a::t_ef0908af76e029 352-353
+sgl_deep_gemm/tests/test_mega_mhc.py
+  s_837874f3b2405a::t_ecc5e935b79649 406
+  s_837874f3b2405a::t_5185b1775ba60f 224-237,243
+deep_gemm/include/deep_gemm/common/math.cuh
+  s_837874f3b2405a::t_f1b72cb2790496 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2cb68d3707d8b8138a69c3ef2e4c350a54f0c98c",
+  "prompts": {},
+  "sessions": {
+    "s_837874f3b2405a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eeb2-4cac-7272-b132-8d2c72ec8d1f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  }
+}
