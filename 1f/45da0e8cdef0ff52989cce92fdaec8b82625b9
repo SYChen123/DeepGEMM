@@ -1,0 +1,16 @@
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  h_a03120ac5f9110 190,415-416,428,442-447,450-465,467-470,472-475,483-486,489-490,493,544,552-558,567-568
+docs/sm90-mega-gate.md
+  h_a03120ac5f9110 23-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f45da0e8cdef0ff52989cce92fdaec8b82625b9",
+  "prompts": {},
+  "humans": {
+    "h_a03120ac5f9110": {
+      "author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  }
+}
