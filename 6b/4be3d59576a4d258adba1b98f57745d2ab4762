@@ -1,0 +1,56 @@
+sgl_deep_gemm/tests/bench_sm90_mega_mhc.py
+  s_837874f3b2405a::t_3e80acdcf21465 1-112,114-162
+  s_837874f3b2405a::t_5082d1da01dc51 113
+deep_gemm/__init__.py
+  s_837874f3b2405a::t_3e80acdcf21465 325-326
+deep_gemm/include/deep_gemm/epilogue/sm90_mega_mhc_forward.cuh
+  s_837874f3b2405a::t_5082d1da01dc51 1-63
+deep_gemm/include/deep_gemm/scheduler/mega_mhc_inference.cuh
+  s_837874f3b2405a::t_5082d1da01dc51 17,28-30,49,51-53,67-68
+sgl_deep_gemm/run_tests.sh
+  s_837874f3b2405a::t_5082d1da01dc51 211,219-221
+  s_837874f3b2405a::t_3e80acdcf21465 223-226
+sgl_deep_gemm/tests/test_sm90_mega_mhc.py
+  s_837874f3b2405a::t_3e80acdcf21465 2-41,44-52,54-69,71-72,75-79,81-93,95-115,117-119
+  s_837874f3b2405a::t_84a8edaffb490f 1,42-43,53,70,73-74,80,94,116
+deep_gemm/include/deep_gemm/layout/sm90_mega_mhc.cuh
+  s_837874f3b2405a::t_5082d1da01dc51 26-27,52,54
+  s_837874f3b2405a::t_3e80acdcf21465 1-25,28-51,53,55-59
+deep_gemm/include/deep_gemm/layout/mega_mhc.cuh
+  s_837874f3b2405a::t_84a8edaffb490f 45
+  s_837874f3b2405a::t_3e80acdcf21465 46,110
+csrc/apis/mega_mhc_inference.hpp
+  s_837874f3b2405a::t_5082d1da01dc51 6,222,225,249-256
+  s_837874f3b2405a::t_3e80acdcf21465 203-204,223-224,247-248,257-258,267
+deep_gemm/include/deep_gemm/common/math.cuh
+  s_837874f3b2405a::t_14eabdb5a24d5e 67-74,207,221,232,261
+deep_gemm/include/deep_gemm/epilogue/sm100_mega_mhc_forward.cuh
+  s_837874f3b2405a::t_5082d1da01dc51 19-23,94-97,100,120,132
+  s_837874f3b2405a::t_3e80acdcf21465 93,98-99,101-119,121-122
+csrc/jit_kernels/impls/sm90_mega_mhc_inference.hpp
+  s_837874f3b2405a::t_5082d1da01dc51 1-182
+sgl_deep_gemm/__init__.py
+  s_837874f3b2405a::t_3e80acdcf21465 337-338
+deep_gemm/include/deep_gemm/impls/sm90_mega_mhc_inference.cuh
+  s_837874f3b2405a::t_84a8edaffb490f 230,287-295,297-304,422,426,441-447,469,475,478,569-584
+  s_837874f3b2405a::t_14eabdb5a24d5e 352,423-425,470-471,476-477
+  s_837874f3b2405a::t_5082d1da01dc51 1-229,231-286,296,305-351,353-421,427-440,448-468,472-474,479-568,585-604
+sgl_deep_gemm/tests/test_mega_mhc.py
+  s_837874f3b2405a::t_5082d1da01dc51 236,364,403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6b4be3d59576a4d258adba1b98f57745d2ab4762",
+  "prompts": {},
+  "sessions": {
+    "s_837874f3b2405a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eeb2-4cac-7272-b132-8d2c72ec8d1f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  }
+}
