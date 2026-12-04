@@ -1,0 +1,34 @@
+csrc/jit_kernels/impls/sm90_bf16_mega_gate.hpp
+  s_4a96c03a17d84c::t_e85f17c4ec0a47 30,33,65-66,69-70,85,95,98,123,125,127,129
+  s_4a96c03a17d84c::t_b5f747b6f3ad33 37,39-42,44-64,67-68,71-72,74-75,77,79-80,83-84,86-94,96-97,99-117,119-121,130
+tests/test_sm90_mega_gate.py
+  s_837874f3b2405a::t_5dbc4f3c377843 44-52,167,170,172,174-178,188-195,197,201-229,241,440-449,460
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_813f12fcd0c46c 111,135-138,305-307,310-312,354,390-393,395-396,400,531,542
+  s_4a96c03a17d84c::t_e85f17c4ec0a47 166,168-169,171,176,180,245
+  s_4a96c03a17d84c::t_6c1b7bb900cf79 170,172-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d50025ed6417bc6fde0118ad6d129b4b322b896",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    },
+    "s_837874f3b2405a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eeb2-4cac-7272-b132-8d2c72ec8d1f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    }
+  }
+}
