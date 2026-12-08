@@ -22,12 +22,12 @@ template<uint32_t N>struct LaneSortNetwork {
     }
 };
 
-template<uint32_t kScoringType,uint32_t kWaves,uint32_t kTopK>
+template<uint32_t kScoringType,uint32_t kWaves,uint32_t kTopK,bool kApplyScoring=true>
 CUTLASS_DEVICE void route(float (&scores)[kWaves*4],const float* bias,
                          float* stash,uint32_t lane,int& selected,float& value) {
     constexpr uint32_t N=kWaves*4,E=N*32,M=cute::min(N,kTopK);
     auto* original_keys=reinterpret_cast<uint32_t*>(stash+E+4);
-    epilogue::mega_gate::apply_scoring<kScoringType>(scores);
+    if constexpr (kApplyScoring) epilogue::mega_gate::apply_scoring<kScoringType>(scores);
     uint32_t keys[N];
     #pragma unroll
     for(uint32_t i=0;i<N/4;++i) {

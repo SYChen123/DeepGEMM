@@ -228,6 +228,24 @@ def test_sm90_mega_gate_decode_scoring_graphs():
 
 
 @torch.no_grad()
+def test_sm90_mega_gate_decode_topk_ties():
+    if not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] != 9:
+        return
+    x, weight = _inputs(32, 5120, 384)
+    x.zero_()
+    # Repeated equal keys exercise lane-head popping and unbiased-value lookup.
+    # Top-K=9 also covers the general route beyond the small-sort admission.
+    for topk in (1, 6, 8, 9):
+        ids, weights = deep_gemm.bf16_mega_gate(
+            x, weight, topk, False, 0, 1.5, 0, "sigmoid")
+        scores = torch.full((32, 384), 0.5, device="cuda")
+        _check(scores, scores, ids, weights, 1.5)
+        if topk <= 8:
+            expected = torch.arange(topk, device="cuda").expand(32, -1)
+            torch.testing.assert_close(ids, expected)
+
+
+@torch.no_grad()
 def test_sm90_mega_gate_persistent_split_k():
     if not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] != 9 or deep_gemm.get_num_sms() < 128:
         return
@@ -458,6 +476,7 @@ if __name__ == "__main__":
     test_sm90_mega_gate_graph_replay()
     test_sm90_mega_gate_persistent_layout()
     test_sm90_mega_gate_decode_scoring_graphs()
+    test_sm90_mega_gate_decode_topk_ties()
     test_sm90_mega_gate_persistent_split_k()
     test_sm90_mega_gate_parallel_router_graph_replay()
     test_sm90_mega_gate_prefill_concurrent_graphs()

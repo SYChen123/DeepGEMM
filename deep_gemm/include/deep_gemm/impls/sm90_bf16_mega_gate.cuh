@@ -12,6 +12,7 @@
 #include <deep_gemm/common/tma_copy.cuh>
 #include <deep_gemm/epilogue/mega_gate.cuh>
 #include <deep_gemm/mma/sm90.cuh>
+#include <deep_gemm/impls/sm90_mega_gate_prefill_scoring.cuh>
 #include <deep_gemm/ptx/wgmma.cuh>
 #include <deep_gemm/scheduler/mega_gate.cuh>
 
@@ -164,6 +165,7 @@ sm90_bf16_mega_gate_impl(const __grid_constant__ cute::TmaDescriptor tensor_map_
     constexpr bool kCooperativeDecode = kPersistent and kSwapOperands and kNumSplitK > 1;
     constexpr uint32_t kReducedRows = (kBlockTokens + kTokenRoutingCtas - 1) / kTokenRoutingCtas;
     __shared__ __align__(16) float route_reduced[kCooperativeDecode ? kReducedRows * kAlignedExperts : 1];
+    __shared__ __align__(16) float route_sort_stash[kCooperativeDecode ? kReducedRows : 1][2 * (kAlignedExperts + 4)];
     __shared__ bool route_here;
 
     const uint32_t first_token_block = blockIdx.x / kProducers;
@@ -498,6 +500,26 @@ sm90_bf16_mega_gate_impl(const __grid_constant__ cute::TmaDescriptor tensor_map_
                     if constexpr (not kScoreOnStore)
                         selected_score = gate::apply_scoring<kScoringType>(selected_score);
                 }
+            } else if constexpr (kCooperativeDecode and kTopK <= layout::mega_gate::Sm90PrefillTile::kMaxTopK) {
+                const bool image = image_token_mask != nullptr and image_token_mask[token];
+                const float* selection_bias = image ? image_bias : bias;
+                if (selection_bias != nullptr)
+                    selection_bias = bias_cache + (image ? kAlignedExperts : 0);
+                float values[kExpertWaves * 4];
+                const uint32_t local_row = row / kTokenRoutingCtas;
+                #pragma unroll
+                for (uint32_t v = 0; v < kExpertWaves; ++v)
+                    *reinterpret_cast<float4*>(values + v * 4) = ptx::ld_shared(
+                        reinterpret_cast<const float4*>(route_reduced + local_row * kAlignedExperts +
+                                                        lane * kExpertWaves * 4 + v * 4));
+                // Cooperative reduction already applied nonlinear scoring when
+                // ranking uses a bias. Without a bias, rank raw logits and apply
+                // the monotone scoring function only to the selected values.
+                sm90_mega_gate_prefill_detail::route<kScoringType, kExpertWaves, kTopK, false>(
+                    values, selection_bias, route_sort_stash[local_row], lane, selected, selected_score);
+                if constexpr (not kScoreOnStore)
+                    if (lane < kTopK and selection_bias == nullptr)
+                        selected_score = gate::apply_scoring<kScoringType>(selected_score);
             } else {
                 const bool is_image = image_token_mask != nullptr and image_token_mask[token];
                 const auto* selection_bias = is_image ? image_bias : bias;
