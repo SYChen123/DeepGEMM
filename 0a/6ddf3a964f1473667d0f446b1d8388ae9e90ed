@@ -1,0 +1,27 @@
+deep_gemm/include/deep_gemm/epilogue/mega_gate.cuh
+  s_4a96c03a17d84c::t_0b1c61c18f0f56 26-45,58-61,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a6ddf3a964f1473667d0f446b1d8388ae9e90ed",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0a926f23e780ab": 5,
+    "t_0b1c61c18f0f56": 5,
+    "t_4fef495bd46b71": 5,
+    "t_61d56b55622851": 5,
+    "t_9ae74ed1f16b01": 5,
+    "t_a055f46815b6da": 5
+  }
+}
