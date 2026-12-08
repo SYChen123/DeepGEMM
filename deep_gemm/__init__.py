@@ -334,6 +334,14 @@ from .mega import (
 )
 
 
+from .mega.sm90_fp8_fp4 import (
+    SM90FP8FP4SymmBuffer,
+    build_mxfp4_mega_moe_expert_mask,
+    expand_mxfp4_mega_moe_weights,
+)
+from .mega.mxfp4 import transform_weights_for_fp8_mxfp4_mega_moe_sm90
+
+
 class SM90SymmBuffer:
     def __init__(self, group,
                  num_experts: int,
@@ -341,7 +349,7 @@ class SM90SymmBuffer:
                  hidden: int, intermediate_hidden: int,
                  use_fp8_dispatch: bool = True,
                  activation: str = 'swiglu'):
-        import torch.distributed._symmetric_memory as symm_mem
+        from .mega._buffer import _allocate_symm_buffer
 
         self.group = group
         self.num_experts = num_experts
@@ -355,11 +363,7 @@ class SM90SymmBuffer:
                        hidden, intermediate_hidden,
                        use_fp8_dispatch, activation)
         num_bytes = _C.get_symm_buffer_size_for_sm90_mega_moe(*layout_args)
-        self.buffer = symm_mem.empty(num_bytes, dtype=torch.int8, device='cuda')
-        self.handle = symm_mem.rendezvous(self.buffer, group=group)
-        self.buffer.zero_()
-        self.group.barrier()
-        torch.cuda.synchronize()
+        self.buffer, self.handle = _allocate_symm_buffer(group, num_bytes)
 
         (x, x_sf, topk_idx, topk_weights,
          l1_acts, l1_acts_sf, l2_acts, l2_acts_sf) = _C.slice_symm_buffer_for_sm90_mega_moe(self.buffer, *layout_args)
@@ -489,6 +493,15 @@ def mega_moe_pre_dispatch_sm90(x: torch.Tensor,
         buf_x, buf_x_sf, buf_topk_idx, buf_topk_weights,
         num_tokens, group_size, float(routed_scaling_factor),
     )
+
+from .mega.sm90_fused import (
+    SM90FusedSymmBuffer,
+    get_symm_buffer_for_sm90_fused_mega_moe,
+    fp8_fused_mega_moe_sm90,
+    fp8_mxfp4_mega_moe,
+)
+from .mega.mxfp4 import transform_weights_for_fp8_mxfp4_fused_mega_moe_sm90
+
 
 # Locality domain helpers
 from . import locality_domain

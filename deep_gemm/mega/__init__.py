@@ -454,3 +454,18 @@ def mega_moe_pre_dispatch_sm90(x: torch.Tensor,
         buf_x, buf_x_sf, buf_topk_idx, buf_topk_weights,
         num_tokens, group_size, float(routed_scaling_factor),
     )
+
+from .sm90_fused import (
+    SM90FusedSymmBuffer,
+    get_symm_buffer_for_sm90_fused_mega_moe,
+    fp8_fused_mega_moe_sm90,
+    fp8_mxfp4_mega_moe,
+)
+from .mxfp4 import transform_weights_for_fp8_mxfp4_fused_mega_moe_sm90
+
+from .sm90_fp8_fp4 import (
+    SM90FP8FP4SymmBuffer,
+    build_mxfp4_mega_moe_expert_mask,
+    expand_mxfp4_mega_moe_weights,
+)
+from .mxfp4 import transform_weights_for_fp8_mxfp4_mega_moe_sm90
