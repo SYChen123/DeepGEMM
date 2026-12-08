@@ -1,0 +1,197 @@
+sgl_deep_gemm/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 506-514
+  s_4a96c03a17d84c::t_c7359bfadde9c1 311-312,318
+tests/test_mega_gate.py
+  s_4a96c03a17d84c::t_7be5676c14f214 324-413,415
+csrc/apis/mega_gate.hpp
+  s_4a96c03a17d84c::t_d598034c542543 3-4,6-13,15-16,20-23,29-40,43-106,108-109,136,143-146,170-171,236-242,245,256-270,272-273,276-307,311,330-377,379-383,385-388,405
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 191,308-310,326,378,389
+  s_4a96c03a17d84c::t_8ddc2bb3f26392 384
+  s_4a96c03a17d84c::t_c7359bfadde9c1 243-244,249-250
+deep_gemm/include/deep_gemm/layout/sm90_mega_mhc_common.cuh
+  s_4a96c03a17d84c::t_78843f5234c014 69
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 1-68,70-171
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate_prefill.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-177,182-295
+  s_4a96c03a17d84c::t_71493302a80b70 178-181
+scripts/build_sm90_mhc_dev.py
+  s_4a96c03a17d84c::t_78843f5234c014 1,3,7,17-27,31-41
+  s_4a96c03a17d84c::t_83866315647fc6 2,4-6,8-16,42-46
+  s_4a96c03a17d84c::t_b99d978496d458 28-30
+csrc/apis/sm90_fused_mega.hpp
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 8,419
+  s_4a96c03a17d84c::t_83866315647fc6 1-7,9-418,420-429
+deep_gemm/include/deep_gemm/common/fp32x2.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-26
+deep_gemm/include/deep_gemm/layout/sm90_mega_mhc.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1,3-4,6-63
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 2,5
+tests/test_sm90_mxfp4_weights.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-71
+deep_gemm/include/deep_gemm/impls/sm90_mega_moe_pre_dispatch.cuh
+  s_4a96c03a17d84c::t_d598034c542543 12,84-89
+deep_gemm/include/deep_gemm/epilogue/mega_gate.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-272
+deep_gemm/mega/sm90_fused.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-70,72-95,100-193
+  s_4a96c03a17d84c::t_c7359bfadde9c1 71,96-99
+deep_gemm/include/deep_gemm/layout/mega_gate.cuh
+  s_4a96c03a17d84c::t_d598034c542543 12,25-26,48-89
+  s_4a96c03a17d84c::t_dd8febec4ee719 90,169-199
+  s_4a96c03a17d84c::t_080df8e1020042 91
+deep_gemm/include/deep_gemm/common/sm90_mxfp4_decode.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-150
+deep_gemm/include/deep_gemm/comm/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-106
+deep_gemm/include/deep_gemm/epilogue/sm90_mega_mhc.cuh
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 3,7,12,22,62
+  s_4a96c03a17d84c::t_83866315647fc6 1-2,4-6,8-11,13-21,23-61,63-70
+deep_gemm/include/deep_gemm/scheduler/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-893
+scripts/test_sglang_sm90_megagate.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-13,16-20,22-24,26,31-32,40,43,45-66,70-71,73-85,87-103,106-108,112-114,117-123,127-139
+  s_4a96c03a17d84c::t_e358ba8ff28c13 30
+  s_4a96c03a17d84c::t_29fe567af16206 86
+  s_4a96c03a17d84c::t_37db6814d6ee42 15,21,27,67-69,72,104-105,109-111,115-116
+  s_4a96c03a17d84c::t_ad30fdeff7248e 35-36,41-42
+  s_4a96c03a17d84c::t_9320b8142e2bfd 28-29
+  s_4a96c03a17d84c::t_4bbb7aea51fcd0 14,33-34,37-39,44
+  s_4a96c03a17d84c::t_3132730794e8e7 25,125-126
+  s_4a96c03a17d84c::t_04939cc847c67a 124
+deep_gemm/include/deep_gemm/scheduler/sm90_mega_mhc_common.cuh
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 1-64
+csrc/torch_library_api.cpp
+  s_4a96c03a17d84c::t_c7359bfadde9c1 28,683-734,763-764,769-772,777,792-793,795-800,961,965-967
+scripts/bench_sm90_w4a8_megamoe.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-500
+deep_gemm/include/deep_gemm/impls/sm90_fp8_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-294,296-670,672-5800
+  s_4a96c03a17d84c::t_59bc243009a4a9 295,671
+scripts/plot_sm90_megamhc.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-95
+csrc/jit_kernels/impls/sm90_fp8_fused_mega_moe.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1-471
+deep_gemm/include/deep_gemm/mma/sm90.cuh
+  s_4a96c03a17d84c::t_d598034c542543 301-339
+scripts/compare_sm90_mhc_profiles.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-188
+csrc/jit_kernels/heuristics/sm90_fused_mega_moe.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1-251,253-734,736-862
+  s_4a96c03a17d84c::t_59bc243009a4a9 252,735
+deep_gemm/include/deep_gemm/impls/sm90_mega_mhc.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-18,21-24,26-184,186-189,191-282,284-336,338-552,554-621,623-638,640-655,657-663,665-679
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 19-20,25,185,190,283,337,553,622,639,656,664
+deep_gemm/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 494-502
+  s_4a96c03a17d84c::t_c7359bfadde9c1 299-300,306
+deep_gemm/include/deep_gemm/comm/sm90_fused_barrier_timeout.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-40
+deep_gemm/mega/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 458-463
+  s_4a96c03a17d84c::t_c7359bfadde9c1 457,464
+csrc/jit_kernels/impls/sm90_mega_mhc.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1-13,15-37,40-42,46-48,50-59,62-69,72,75,77,79-81,83-93,95-102,106-138,140-155
+  s_4a96c03a17d84c::t_284ce0adfb011d 104-105
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 14,38-39,43-45,49,60-61,70-71,73-74,76,78,82,94,139
+  s_4a96c03a17d84c::t_78843f5234c014 103
+scripts/bench_sm90_megamhc.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-312
+deep_gemm/include/deep_gemm/impls/sm90_mega_gate_prefill_scoring.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-80
+csrc/indexing/main.cu
+  s_4a96c03a17d84c::t_d598034c542543 31
+deep_gemm/include/deep_gemm/scheduler/mega_gate.cuh
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 13
+  s_4a96c03a17d84c::t_d598034c542543 11,16,30,32-34
+deep_gemm/mega/mxfp4.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-486
+tests/test_sm90_mega_gate.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-180,182-240,242,244-466
+  s_4a96c03a17d84c::t_e49b0a42457837 181
+  s_4a96c03a17d84c::t_3b68ee4c15a89d 241,243
+tests/test_sm90_mega_mhc.py
+  s_4a96c03a17d84c::t_04939cc847c67a 16
+  s_4a96c03a17d84c::t_83866315647fc6 1-15,17-188,205-209
+  s_4a96c03a17d84c::t_71493302a80b70 189-204
+deep_gemm/include/deep_gemm/layout/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-61,63-72,74-79,81,83-124,126-304
+  s_4a96c03a17d84c::t_59bc243009a4a9 62,73,80,82,125
+scripts/bench_sm90_megagate.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-370,372-432,436-591
+  s_4a96c03a17d84c::t_9320b8142e2bfd 433-434
+  s_4a96c03a17d84c::t_e358ba8ff28c13 435
+  s_4a96c03a17d84c::t_c7359bfadde9c1 371
+csrc/python_api.cpp
+  s_4a96c03a17d84c::t_d598034c542543 16,48
+csrc/jit_kernels/impls/sm90_bf16_mega_gate_prefill.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1-48,52-94
+  s_4a96c03a17d84c::t_37db6814d6ee42 51
+  s_4a96c03a17d84c::t_bb5ae4c3542177 49-50
+deep_gemm/include/deep_gemm/epilogue/sm90_mega_mhc_common.cuh
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 1-146,153-282,284-298,300-403,405-411,413-462
+  s_4a96c03a17d84c::t_78843f5234c014 147-152,283,299,404,412
+scripts/sm90_megamoe_trace.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-137
+tests/test_sm90_fused_mxfp4.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-241
+csrc/apis/mega_mhc.hpp
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 45,48,53,55,282-283,285,319-320,329-330,339
+  s_4a96c03a17d84c::t_d598034c542543 9,47,49-50,52,56-60,266-267,295-300
+  s_4a96c03a17d84c::t_3132730794e8e7 46,51,54,284,321-328,331-338
+tests/test_sm90_mega_gate_pre_dispatch.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-98,100-199
+  s_4a96c03a17d84c::t_71493302a80b70 99
+deep_gemm/include/deep_gemm/ptx/ld_st.cuh
+  s_4a96c03a17d84c::t_d598034c542543 490-492,498-501
+  s_4a96c03a17d84c::t_dd8febec4ee719 487-489,493-497
+csrc/jit_kernels/impls/sm90_bf16_mega_gate.hpp
+  s_4a96c03a17d84c::t_bb5ae4c3542177 30,104-105,108,111
+  s_4a96c03a17d84c::t_83866315647fc6 1-29,31-103,106-107,109-110,112-222
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-175,177-757
+  s_4a96c03a17d84c::t_dd8febec4ee719 176
+csrc/jit_kernels/impls/sm90_mega_moe_pre_dispatch.hpp
+  s_4a96c03a17d84c::t_d598034c542543 15,42,45,71-78,125,127-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "250cfbfbf3befe9a6c3d28f11b745575c150ceb7",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04939cc847c67a": 7,
+    "t_0d27b5788f2bfe": 7,
+    "t_0fd1fd248ae48a": 7,
+    "t_284ce0adfb011d": 7,
+    "t_29fe567af16206": 7,
+    "t_3132730794e8e7": 7,
+    "t_37db6814d6ee42": 7,
+    "t_3b68ee4c15a89d": 7,
+    "t_4bbb7aea51fcd0": 7,
+    "t_59bc243009a4a9": 7,
+    "t_71493302a80b70": 7,
+    "t_78843f5234c014": 7,
+    "t_7be5676c14f214": 7,
+    "t_83866315647fc6": 6,
+    "t_8ddc2bb3f26392": 7,
+    "t_9320b8142e2bfd": 7,
+    "t_ad30fdeff7248e": 7,
+    "t_b99d978496d458": 7,
+    "t_bb5ae4c3542177": 7,
+    "t_c7359bfadde9c1": 7,
+    "t_d598034c542543": 6,
+    "t_dd8febec4ee719": 7,
+    "t_e358ba8ff28c13": 7,
+    "t_e49b0a42457837": 7
+  }
+}
