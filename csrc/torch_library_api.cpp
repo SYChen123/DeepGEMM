@@ -25,6 +25,7 @@
 #include "apis/mega_gate.hpp"
 #include "apis/mega_mhc.hpp"
 #include "apis/sm90_mega.hpp"
+#include "apis/sm90_fused_mega.hpp"
 
 using namespace deep_gemm;
 using torch::Tensor;
@@ -679,6 +680,58 @@ void dg_mega_moe_pre_dispatch_sm90(const Tensor& x, const Tensor& topk_idx, cons
 // ---------------------------------------------------------------------------
 // Mega mHC / Mega Gate
 // ---------------------------------------------------------------------------
+// Fused Hopper workspaces expose sizing and slicing separately under TORCH_LIBRARY.
+auto sm90_fused_layout(int64_t ranks, int64_t experts, int64_t capacity, int64_t topk,
+                       int64_t hidden, int64_t intermediate, bool fp8, const std::string& activation,
+                       int64_t wave, int64_t sf_gran_k) {
+    return sm90_fused_mega::get_symm_buffer_size_for_sm90_fused_mega_moe(
+        ranks, experts, capacity, topk, hidden, intermediate, fp8, activation, wave, sf_gran_k);
+}
+int64_t dg_get_token_alignment_for_sm90_fused_mega_moe() {
+    return sm90_fused_mega::get_token_alignment_for_sm90_fused_mega_moe();
+}
+std::tuple<int64_t, int64_t, int64_t> dg_get_symm_buffer_size_for_sm90_fused_mega_moe(
+        int64_t ranks, int64_t experts, int64_t capacity, int64_t topk, int64_t hidden,
+        int64_t intermediate, bool fp8, const std::string& activation, int64_t wave, int64_t sf_gran_k) {
+    const auto [bytes, slice, ring, lag] = sm90_fused_layout(
+        ranks, experts, capacity, topk, hidden, intermediate, fp8, activation, wave, sf_gran_k);
+    return {bytes, ring, lag};
+}
+std::vector<Tensor> dg_slice_symm_buffer_for_sm90_fused_mega_moe(const Tensor& buffer,
+        int64_t ranks, int64_t experts, int64_t capacity, int64_t topk, int64_t hidden,
+        int64_t intermediate, bool fp8, const std::string& activation, int64_t wave, int64_t sf_gran_k) {
+    const auto [bytes, slice, ring, lag] = sm90_fused_layout(
+        ranks, experts, capacity, topk, hidden, intermediate, fp8, activation, wave, sf_gran_k);
+    DG_HOST_ASSERT(buffer.is_cuda() and buffer.is_contiguous() and buffer.nbytes() >= static_cast<size_t>(bytes));
+    return std::apply([](const auto&... t) { return std::vector<Tensor>{t...}; }, slice(buffer));
+}
+void dg_sm90_fused_fp8_mega_moe(const Tensor& y, const Tensor& l1, const Tensor& l1sf,
+        const Tensor& l2, const Tensor& l2sf, const OptTensor& stats, const Tensor& buffer,
+        at::IntArrayRef pointers, int64_t rank, int64_t capacity, int64_t experts, int64_t topk,
+        at::IntArrayRef recipe, const std::string& activation, std::optional<double> clamp,
+        bool fast_math, int64_t ring, int64_t bound, int64_t lag, int64_t sf_gran_k) {
+    sm90_fused_mega::sm90_fused_fp8_mega_moe(y, {l1,l1sf}, {l2,l2sf}, stats, buffer,
+        {pointers.begin(), pointers.end()}, rank, capacity, experts, topk, to_tuple3(recipe),
+        activation, to_optional_float(clamp), fast_math, ring, bound, lag, sf_gran_k);
+}
+void dg_sm90_fused_fp8_mxfp4_mega_moe(const Tensor& y, const Tensor& l1, const Tensor& l1sf,
+        const Tensor& l1scale, const Tensor& l2, const Tensor& l2sf, const Tensor& l2scale,
+        const OptTensor& stats, const Tensor& buffer, at::IntArrayRef pointers, int64_t rank,
+        int64_t capacity, int64_t experts, int64_t topk, at::IntArrayRef recipe,
+        const std::string& activation, std::optional<double> clamp, bool fast_math,
+        int64_t ring, int64_t bound, int64_t lag, int64_t sf_gran_k, bool split_k) {
+    sm90_fused_mega::sm90_fused_fp8_mxfp4_mega_moe(y, {l1,l1sf,l1scale}, {l2,l2sf,l2scale},
+        stats, buffer, {pointers.begin(), pointers.end()}, rank, capacity, experts, topk,
+        to_tuple3(recipe), activation, to_optional_float(clamp), fast_math, ring, bound, lag, sf_gran_k, split_k);
+}
+c10::Dict<std::string, int64_t> dg_get_bf16_mega_gate_config(int64_t tokens, int64_t hidden,
+                                                          int64_t experts, int64_t topk) {
+    c10::Dict<std::string, int64_t> result;
+    for (const auto& [key, value] : mega_gate::get_bf16_mega_gate_config(tokens, hidden, experts, topk))
+        result.insert(key, value);
+    return result;
+}
+
 void dg_mega_mhc(const Tensor& x, const Tensor& residual, const OptTensor& shifted_prev_mix,
                  const Tensor& post_mix, const Tensor& comb_res_mix, const Tensor& fn,
                  const Tensor& mix_scales, const Tensor& mix_bases, int64_t hc_mult,
@@ -707,16 +760,21 @@ std::tuple<Tensor, Tensor> dg_bf16_mega_gate(const Tensor& x, const Tensor& weig
                                              const OptTensor& fix_routing_mask, const OptTensor& to_physical_map,
                                              const OptTensor& logical_count, const OptTensor& unmapped_topk_idx,
                                              const OptTensor& force_random,
-                                             const OptTensor& out_idx, const OptTensor& out_weights) {
+                                             const OptTensor& out_idx, const OptTensor& out_weights,
+                                             const OptTensor& pre_dispatch_x, const OptTensor& pre_dispatch_sf) {
     DG_HOST_ASSERT(out_idx.has_value() == out_weights.has_value());
     std::optional<std::tuple<Tensor, Tensor>> out;
     if (out_idx.has_value())
         out = std::make_tuple(out_idx.value(), out_weights.value());
+    DG_HOST_ASSERT(pre_dispatch_x.has_value() == pre_dispatch_sf.has_value());
+    std::optional<std::tuple<Tensor, Tensor>> pre_dispatch;
+    if (pre_dispatch_x.has_value())
+        pre_dispatch = std::make_tuple(*pre_dispatch_x, *pre_dispatch_sf);
     return mega_gate::bf16_mega_gate(
         x, weight, static_cast<int>(num_topk), use_shared_as_routed, static_cast<int>(num_shared_experts),
         static_cast<float>(routed_scaling_factor), static_cast<int>(ep_rank), scoring_func,
         mask, bias, image_bias, image_token_mask, fix_routing_mask, to_physical_map,
-        logical_count, unmapped_topk_idx, force_random, out);
+        logical_count, unmapped_topk_idx, force_random, out, pre_dispatch);
 }
 
 }  // namespace
@@ -731,7 +789,15 @@ std::tuple<Tensor, Tensor> dg_bf16_mega_gate(const Tensor& x, const Tensor& weig
 #define DG_SYMM_BUFFER_ARGS "int num_ranks, int num_experts, int num_max_tokens_per_rank, int num_topk, int hidden, int intermediate_hidden, str mma_type, str activation, int num_shared_experts"
 #define DG_SM90_SYMM_BUFFER_ARGS "int num_ranks, int num_experts, int num_max_tokens_per_rank, int num_topk, int hidden, int intermediate_hidden, bool use_fp8_dispatch, str activation"
 
+#define DG_SM90_FUSED_BUFFER_ARGS DG_SM90_SYMM_BUFFER_ARGS ", int num_experts_per_wave, int l2_act_sf_gran_k"
+
 TORCH_LIBRARY(deep_gemm, m) {
+    m.def("get_token_alignment_for_sm90_fused_mega_moe() -> int", &dg_get_token_alignment_for_sm90_fused_mega_moe);
+    m.def("get_symm_buffer_size_for_sm90_fused_mega_moe(" DG_SM90_FUSED_BUFFER_ARGS ") -> (int, int, int)", &dg_get_symm_buffer_size_for_sm90_fused_mega_moe);
+    m.def("get_bf16_mega_gate_config(int num_tokens, int hidden, int num_routed_experts, int num_topk) -> Dict(str, int)", &dg_get_bf16_mega_gate_config);
+    m.def("slice_symm_buffer_for_sm90_fused_mega_moe(Tensor(a) buffer, " DG_SM90_FUSED_BUFFER_ARGS ") -> Tensor(a)[]");
+    m.def("sm90_fused_fp8_mega_moe(Tensor(a!) y, Tensor l1, Tensor l1sf, Tensor l2, Tensor l2sf, Tensor(b!)? stats, Tensor(c!) buffer, int[] pointers, int rank, int capacity, int experts, int topk, int[] recipe, str activation, float? clamp, bool fast_math, int ring, int bound, int lag, int sf_gran_k) -> ()");
+    m.def("sm90_fused_fp8_mxfp4_mega_moe(Tensor(a!) y, Tensor l1, Tensor l1sf, Tensor l1scale, Tensor l2, Tensor l2sf, Tensor l2scale, Tensor(b!)? stats, Tensor(c!) buffer, int[] pointers, int rank, int capacity, int experts, int topk, int[] recipe, str activation, float? clamp, bool fast_math, int ring, int bound, int lag, int sf_gran_k, bool split_k) -> ()");
     // Runtime and config (catch-all: no tensor arguments to dispatch on)
     m.def("init(str library_root_path, str cuda_home) -> ()", &dg_init);
     m.def("shutdown() -> ()", &dg_shutdown);
@@ -892,10 +958,13 @@ TORCH_LIBRARY(deep_gemm, m) {
     m.def("bf16_mega_gate(Tensor x, Tensor weight, int num_topk, bool use_shared_as_routed, int num_shared_experts, "
           "float routed_scaling_factor, int ep_rank, str scoring_func, Tensor? mask, Tensor? bias, Tensor? image_bias, "
           "Tensor? image_token_mask, Tensor? fix_routing_mask, Tensor? to_physical_map, Tensor? logical_count, "
-          "Tensor(a!)? unmapped_topk_idx, Tensor? force_random, Tensor(b!)? out_idx, Tensor(c!)? out_weights) -> (Tensor, Tensor)");
+          "Tensor(a!)? unmapped_topk_idx, Tensor? force_random, Tensor(b!)? out_idx, Tensor(c!)? out_weights, Tensor(d!)? pre_dispatch_x, Tensor(e!)? pre_dispatch_sf) -> (Tensor, Tensor)");
 }
 
 TORCH_LIBRARY_IMPL(deep_gemm, CUDA, m) {
+    m.impl("slice_symm_buffer_for_sm90_fused_mega_moe", &dg_slice_symm_buffer_for_sm90_fused_mega_moe);
+    m.impl("sm90_fused_fp8_mega_moe", &dg_sm90_fused_fp8_mega_moe);
+    m.impl("sm90_fused_fp8_mxfp4_mega_moe", &dg_sm90_fused_fp8_mxfp4_mega_moe);
     m.impl("is_localized", &dg_is_localized);
 
     m.impl("preprocess_sf", &dg_preprocess_sf);
