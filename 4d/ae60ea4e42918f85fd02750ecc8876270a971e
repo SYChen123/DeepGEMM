@@ -1,0 +1,28 @@
+scripts/bench_sm90_megagate.py
+  s_4a96c03a17d84c::t_29c12c87cb83cc 487,515-522,571-573
+  s_4a96c03a17d84c::t_341cb8084d7149 1,13,53,61-66,72-76,241-244,378-381,400-403,486,488,511,527-528,544-553,558-559,569,575-579
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4dae60ea4e42918f85fd02750ecc8876270a971e",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_29c12c87cb83cc": 5,
+    "t_30fcbd19e58e34": 5,
+    "t_341cb8084d7149": 5,
+    "t_42c6ecb2ac768f": 5,
+    "t_78fcc4f4876376": 5,
+    "t_94f55c8994d340": 5
+  }
+}
