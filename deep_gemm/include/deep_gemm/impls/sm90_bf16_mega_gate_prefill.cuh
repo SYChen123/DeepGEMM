@@ -14,7 +14,7 @@
 namespace deep_gemm {
 template <uint32_t kExperts, uint32_t kHidden, uint32_t kTopK, uint32_t kScoringType,
           uint32_t kStages, uint32_t kQuantWgs, uint32_t kMathRegs,
-          uint32_t kQuantRegs, bool kFuse>
+          uint32_t kQuantRegs, bool kFuse, uint32_t kSplits>
 CUTLASS_GLOBAL void __launch_bounds__((3 + kQuantWgs) * 128, 1)
 sm90_bf16_mega_gate_prefill_impl(
     const __grid_constant__ cute::TmaDescriptor tensor_map_x,
@@ -32,7 +32,7 @@ sm90_bf16_mega_gate_prefill_impl(
     constexpr uint32_t kThreads = (3 + kQuantWgs) * 128;
     constexpr uint64_t kCacheX = static_cast<uint64_t>(cute::TMA::CacheHintSm90::EVICT_FIRST);
     constexpr uint64_t kCacheW = static_cast<uint64_t>(cute::TMA::CacheHintSm90::EVICT_NORMAL);
-    constexpr uint32_t kGroups = kExperts / kN, kBlocks = kHidden / kK;
+    constexpr uint32_t kGroups = kExperts / kN, kBlocks = kHidden / (kK * kSplits), kProducers = kGroups * kSplits;
     constexpr uint32_t kPending = kFuse ? 0 : 1;
     constexpr uint32_t kEntry = layout::mega_gate::Sm90RegisterBudget::entry(kThreads);
     constexpr uint32_t kMathThreads = Tile::kMathWarpgroups * 128, kMathWarps = kMathThreads / 32;
@@ -40,6 +40,7 @@ sm90_bf16_mega_gate_prefill_impl(
     constexpr uint32_t kWaves = kExperts / 128, kVec = Tile::kQuantVectorElements, kScaleThreads = 128 / kVec;
     constexpr uint32_t kQuantThreads = kThreads - kMathThreads - 32;
     static_assert(kExperts % kN == 0 && kExperts % 128 == 0 && kHidden % 128 == 0);
+    static_assert(kSplits > 0 && kHidden % (kK * kSplits) == 0);
     static_assert(kStages <= 16 && kTopK <= 8);
     static_assert(2 * kMathRegs + (1 + kQuantWgs) * kQuantRegs <= kEntry * (3 + kQuantWgs));
     static_assert(kMathRegs > kEntry and kQuantRegs < kEntry);
@@ -49,7 +50,7 @@ sm90_bf16_mega_gate_prefill_impl(
     static_assert((kThreads / 32) * 2 * (kExperts + 4) * sizeof(float) <=
                   kStages * (kM + kN) * kK * sizeof(__nv_bfloat16));
     using Barrier = cutlass::arch::ClusterTransactionBarrier;
-    using ScoreBarrier = sched::mega_gate::ScoreBarrier<kGroups, layout::mega_gate::kSm90NumMaxLogicalCtas>;
+    using ScoreBarrier = sched::mega_gate::ScoreBarrier<kProducers, layout::mega_gate::kSm90NumMaxLogicalCtas>;
     extern __shared__ __align__(1024) uint8_t smem[];
     auto* sx = reinterpret_cast<cutlass::bfloat16_t*>(smem);
     auto* sw = sx + kStages * kM * kK;
@@ -59,8 +60,10 @@ sm90_bf16_mega_gate_prefill_impl(
     auto* empty = full + kStages;
     auto* route_values = reinterpret_cast<float (*)[2 * (kExperts + 4)]>(smem);
     const uint32_t tid = threadIdx.x, warp = __shfl_sync(0xffffffffu, tid / 32, 0), lane = tid % 32;
-    const uint32_t group = blockIdx.x % kGroups, worker = blockIdx.x / kGroups;
-    const uint32_t workers = gridDim.x / kGroups, tiles = (tokens + kM - 1) / kM;
+    const uint32_t producer = blockIdx.x % kProducers, group = producer % kGroups, split = producer / kGroups;
+    const uint32_t worker = blockIdx.x / kProducers;
+    const uint32_t workers = gridDim.x / kProducers, tiles = (tokens + kM - 1) / kM;
+    const uint32_t padded_tokens = tiles * kM;
     if (tid == kMathThreads) {
         cute::prefetch_tma_descriptor(&tensor_map_x);
         cute::prefetch_tma_descriptor(&tensor_map_w);
@@ -132,7 +135,7 @@ sm90_bf16_mega_gate_prefill_impl(
                     cutlass::arch::NamedBarrier::sync(128, 4 + wg);
                     if (w == 0 && lane < kN / 32) {
                         cute::SM90_TMA_STORE_2D::copy(&tensor_map_d, output + lane * WGMMA::M * 32,
-                            group * kN + lane * 32, token_base + wg * WGMMA::M);
+                            group * kN + lane * 32, split * padded_tokens + token_base + wg * WGMMA::M);
                         cute::tma_store_arrive();
                         // Wait for global writes, rather than the .read variant
                         // that only permits the shared source to be reused.
@@ -146,10 +149,10 @@ sm90_bf16_mega_gate_prefill_impl(
                     for (uint32_t i = 0; i < WGMMA::kNumAccum / 4; ++i) {
                         const uint32_t expert = group * kN + col + i * 8;
                         if (token_base + row < tokens)
-                            *reinterpret_cast<float2*>(logits + static_cast<uint64_t>(token_base + row) * kExperts + expert) =
+                            *reinterpret_cast<float2*>(logits + (static_cast<uint64_t>(split) * padded_tokens + token_base + row) * kExperts + expert) =
                                 make_float2(accum[i*4], accum[i*4+1]);
                         if (token_base + row + 8 < tokens)
-                            *reinterpret_cast<float2*>(logits + static_cast<uint64_t>(token_base + row + 8) * kExperts + expert) =
+                            *reinterpret_cast<float2*>(logits + (static_cast<uint64_t>(split) * padded_tokens + token_base + row + 8) * kExperts + expert) =
                                 make_float2(accum[i*4+2], accum[i*4+3]);
                     }
                 }
@@ -162,7 +165,7 @@ sm90_bf16_mega_gate_prefill_impl(
             for (uint32_t tile = worker; tile < tiles; tile += workers) {
                 auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) +
                     tile * layout::mega_gate::kScoreBarrierLineBytes);
-                if (group == 0) ScoreBarrier::init(score_barrier);
+                if (producer == 0) ScoreBarrier::init(score_barrier);
                 else ScoreBarrier::wait_init(score_barrier);
             }
         }
@@ -176,9 +179,9 @@ sm90_bf16_mega_gate_prefill_impl(
                         const uint32_t phase = pipeline_phase;
                         empty[s].wait(phase ^ 1);
                         tma::copy<kK,kM,128,cutlass::bfloat16_t,false,kCacheX>(
-                            &tensor_map_x,&full[s],sx+s*kM*kK,kb*kK,token_base,1,0);
+                            &tensor_map_x,&full[s],sx+s*kM*kK,(split*kBlocks+kb)*kK,token_base,1,0);
                         tma::copy<kK,kN,128,cutlass::bfloat16_t,false,kCacheW>(
-                            &tensor_map_w,&full[s],sw+s*kN*kK,kb*kK,group*kN,1,0);
+                            &tensor_map_w,&full[s],sw+s*kN*kK,(split*kBlocks+kb)*kK,group*kN,1,0);
                         full[s].arrive_and_expect_tx((kM+kN)*kK*2);
                         stage_index = stage_index == kStages - 1 ? 0 : stage_index + 1;
                         pipeline_phase ^= stage_index == 0;
@@ -188,12 +191,13 @@ sm90_bf16_mega_gate_prefill_impl(
         } else if constexpr (kFuse) {
             const uint32_t qtid = tid - kMathThreads - (warp > kTmaWarp ? 32 : 0);
             constexpr uint32_t kVecsPerToken = kHidden / kVec;
-            constexpr uint32_t kStride = kGroups * kQuantThreads;
+            // N and K producers own disjoint activation vectors.
+            constexpr uint32_t kStride = kProducers * kQuantThreads;
             constexpr uint32_t kRounds = (kM * kVecsPerToken + kStride - 1) / kStride;
             for (uint32_t tile = worker; tile < tiles; tile += workers) {
                 const uint32_t token_base = tile * kM;
                 for (uint32_t round = 0; round < kRounds; ++round) {
-                    const uint32_t task = group * kQuantThreads + qtid + round * kStride;
+                    const uint32_t task = producer * kQuantThreads + qtid + round * kStride;
                     const uint32_t row = task / kVecsPerToken, col = task % kVecsPerToken;
                     const uint32_t token = token_base + row;
                     const bool valid = row < kM && token < tokens;
@@ -248,8 +252,8 @@ sm90_bf16_mega_gate_prefill_impl(
     } else {
         cutlass::arch::warpgroup_reg_alloc<kEntry>();
     }
-    // Each CTA publishes its N96 after the global TMA store completed. Four
-    // CTAs own disjoint N tiles; only the assigned token warp reads all N384.
+    // Publish each partial N tile after its global stores complete. The assigned
+    // token warp reduces all K slices before nonlinear scoring and Top-K.
     for (uint32_t tile = worker; tile < tiles; tile += workers) {
         const uint32_t token_base = tile * kM;
         auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) + tile * layout::mega_gate::kScoreBarrierLineBytes);
@@ -258,7 +262,7 @@ sm90_bf16_mega_gate_prefill_impl(
             ScoreBarrier::wait(score_barrier);
         }
         __syncthreads();
-        for (uint32_t row = warp * kGroups + group; row < kM; row += (kThreads / 32) * kGroups) {
+        for (uint32_t row = warp * kProducers + producer; row < kM; row += (kThreads / 32) * kProducers) {
             const uint32_t token = token_base + row;
             if (token >= tokens) continue;
             if (mask != nullptr && not mask[token]) {
@@ -272,8 +276,14 @@ sm90_bf16_mega_gate_prefill_impl(
                 #pragma unroll
                 for (uint32_t wave = 0; wave < kWaves; ++wave) {
                     const uint32_t expert = lane*(kWaves*4)+wave*4;
-                    *reinterpret_cast<float4*>(scores + wave * 4) =
-                        *reinterpret_cast<const float4*>(logits + token * kExperts + expert);
+                    float4 value{};
+                    #pragma unroll
+                    for (uint32_t part = 0; part < kSplits; ++part) {
+                        const float4 v = *reinterpret_cast<const float4*>(logits +
+                            (static_cast<uint64_t>(part) * padded_tokens + token) * kExperts + expert);
+                        value.x += v.x; value.y += v.y; value.z += v.z; value.w += v.w;
+                    }
+                    *reinterpret_cast<float4*>(scores + wave * 4) = value;
                 }
                 #pragma unroll
                 for (uint32_t i = 0; i < kWaves * 4; ++i)
