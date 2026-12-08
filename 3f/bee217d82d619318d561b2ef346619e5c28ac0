@@ -1,0 +1,72 @@
+deep_gemm/include/deep_gemm/scheduler/mega_gate.cuh
+  s_4a96c03a17d84c::t_ecbb47b76f926e 28,31,33
+deep_gemm/include/deep_gemm/layout/mega_gate.cuh
+  s_4a96c03a17d84c::t_ecbb47b76f926e 27-28
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_1422bb00a4f19b 153,159-161,163-164,166,516-518,520-528,541,672-683,685-687,689-690,692-698,702-704
+  s_4a96c03a17d84c::t_ecbb47b76f926e 162,165,519,654,684,688,691,699-701,705
+csrc/jit_kernels/impls/sm90_bf16_mega_gate.hpp
+  s_4a96c03a17d84c::t_ecbb47b76f926e 54,59,80-82,148
+  s_4a96c03a17d84c::t_1422bb00a4f19b 65-66,69-79,83-84,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3fbee217d82d619318d561b2ef346619e5c28ac0",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0cec8ef2bf9dab": 3,
+    "t_0f8f190c906b72": 3,
+    "t_1422bb00a4f19b": 4,
+    "t_158e76010ab56c": 3,
+    "t_1951df89177e44": 3,
+    "t_1ab4129b88e8cc": 3,
+    "t_3790c678ef022e": 4,
+    "t_3b18ec9d07f1a5": 3,
+    "t_3fc6760fc1c046": 3,
+    "t_4c855c9c1babb3": 4,
+    "t_5a1e0904d70f05": 3,
+    "t_5a3073646acf2d": 3,
+    "t_5aecaed0d826b9": 3,
+    "t_5e79b304a8a486": 4,
+    "t_67675bc47f2c4a": 3,
+    "t_6bfa8ce68dc367": 4,
+    "t_865870e30a5905": 3,
+    "t_8c5ef47edcf4bf": 4,
+    "t_99f51ca60f0928": 3,
+    "t_9be65e0a6c34d8": 3,
+    "t_a021c50ea8f005": 3,
+    "t_a37f2e30809645": 3,
+    "t_a61c8ad4476740": 3,
+    "t_acfc6fccfa7a6c": 3,
+    "t_b3c7b4ecd08582": 3,
+    "t_b46a5bfc0fcb93": 3,
+    "t_b7cf818f8dc328": 3,
+    "t_b86bf7d0a51043": 3,
+    "t_ba810e0b6a63ed": 4,
+    "t_c1644826edad85": 3,
+    "t_c28f0b88264721": 3,
+    "t_c41e28eaf37aac": 3,
+    "t_c50b8c3055f253": 3,
+    "t_d3f77c0d150083": 3,
+    "t_e384f5217303d5": 4,
+    "t_e4cef14aede7c1": 3,
+    "t_e9d1faebe5c8cc": 3,
+    "t_ecbb47b76f926e": 4,
+    "t_eeaa67af3b68b3": 3,
+    "t_f090083a7cb04e": 3,
+    "t_f18fed8949b71d": 3,
+    "t_f4141f12de6ffd": 4,
+    "t_f6f74a2f6a6ef4": 3
+  }
+}
