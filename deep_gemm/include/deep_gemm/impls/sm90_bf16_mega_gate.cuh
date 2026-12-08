@@ -287,7 +287,7 @@ sm90_bf16_mega_gate_impl(const __grid_constant__ cute::TmaDescriptor tensor_map_
     // reads trade L2 bandwidth for avoiding a new consumer on every stage.
     const auto quantize_tile = [&](const uint32_t token_block, const uint32_t iteration) {
         if constexpr (kFusePreDispatch) {
-            constexpr uint32_t kVecElems = sizeof(uint4) / sizeof(__nv_bfloat16);
+            constexpr uint32_t kVecElems = 4 * sizeof(uint4) / sizeof(__nv_bfloat16);
             constexpr uint32_t kScaleGroup = 128;
             constexpr uint32_t kThreadsPerGroup = kScaleGroup / kVecElems;
             const uint32_t qtid = threadIdx.x - kTmaThread - 32;
@@ -302,33 +302,45 @@ sm90_bf16_mega_gate_impl(const __grid_constant__ cute::TmaDescriptor tensor_map_
                 const uint32_t token = token_block * kBlockTokens + row;
                 const uint32_t col = task % vecs_per_token;
                 const bool valid = row < kBlockTokens and token < num_tokens;
-                uint4 bits = make_uint4(0, 0, 0, 0);
-                if (valid)
-                    bits = reinterpret_cast<const uint4*>(quant_input)[static_cast<uint64_t>(token) * vecs_per_token + col];
-                const auto* pairs = reinterpret_cast<const __nv_bfloat162*>(&bits);
-                float vals[kVecElems];
-                float local_max = 0.0f;
+                // Tasks increase monotonically. An entirely empty warp has
+                // no current or later SF subgroup to produce.
+                if (__ballot_sync(0xffffffffu, valid) == 0) break;
+                uint4 bits[kVecElems / 8];
                 #pragma unroll
-                for (uint32_t i = 0; i < kVecElems / 2; ++i) {
-                    const float2 value = __bfloat1622float2(pairs[i]);
-                    vals[2 * i] = value.x;
-                    vals[2 * i + 1] = value.y;
-                    local_max = fmaxf(local_max, fmaxf(fabsf(value.x), fabsf(value.y)));
+                for (uint32_t v = 0; v < kVecElems / 8; ++v) {
+                    bits[v] = make_uint4(0, 0, 0, 0);
+                    if (valid)
+                        bits[v] = reinterpret_cast<const uint4*>(quant_input)[
+                            (static_cast<uint64_t>(token) * vecs_per_token + col) * (kVecElems / 8) + v];
                 }
-                // Every lane participates, including an invalid tail subgroup.
+                const auto* pairs = reinterpret_cast<const __nv_bfloat162*>(bits);
+                auto maxima = __floats2bfloat162_rn(0, 0);
+                #pragma unroll
+                for (uint32_t j = 0; j < kVecElems / 2; ++j)
+                    maxima = __hmax2(maxima, __habs2(pairs[j]));
+                const float2 max_pair = __bfloat1622float2(maxima);
+                float local_max = fmaxf(max_pair.x, max_pair.y);
+                // Invalid tail lanes still join their 128-element SF subgroup.
                 local_max = math::warp_reduce<kThreadsPerGroup, false>(local_max, math::ReduceMax<float>{});
                 const float raw_scale = fmaxf(local_max, 1e-10f) / 448.0f;
                 const float inv_scale = 1.0f / raw_scale;
-                uint64_t packed = 0;
+                uint32_t packed[kVecElems / 4];
                 #pragma unroll
-                for (uint32_t i = 0; i < kVecElems / 2; ++i) {
-                    const auto fp8 = __nv_cvt_float2_to_fp8x2(
-                        make_float2(vals[2 * i] * inv_scale, vals[2 * i + 1] * inv_scale),
-                        __NV_SATFINITE, __NV_E4M3);
-                    packed |= static_cast<uint64_t>(fp8) << (16u * i);
+                for (uint32_t j = 0; j < kVecElems / 4; ++j) {
+                    const float2 lo = __bfloat1622float2(pairs[2 * j]);
+                    const float2 hi = __bfloat1622float2(pairs[2 * j + 1]);
+                    const auto a = __nv_cvt_float2_to_fp8x2(
+                        make_float2(lo.x * inv_scale, lo.y * inv_scale), __NV_SATFINITE, __NV_E4M3);
+                    const auto b = __nv_cvt_float2_to_fp8x2(
+                        make_float2(hi.x * inv_scale, hi.y * inv_scale), __NV_SATFINITE, __NV_E4M3);
+                    packed[j] = static_cast<uint32_t>(a) | (static_cast<uint32_t>(b) << 16);
                 }
                 if (valid) {
-                    reinterpret_cast<uint64_t*>(pre_dispatch_x)[static_cast<uint64_t>(token) * vecs_per_token + col] = packed;
+                    #pragma unroll
+                    for (uint32_t v = 0; v < kVecElems / 16; ++v)
+                        reinterpret_cast<uint4*>(pre_dispatch_x)[
+                            (static_cast<uint64_t>(token) * vecs_per_token + col) * (kVecElems / 16) + v] =
+                            make_uint4(packed[4 * v], packed[4 * v + 1], packed[4 * v + 2], packed[4 * v + 3]);
                     if (col % kThreadsPerGroup == 0)
                         pre_dispatch_sf[static_cast<uint64_t>(token) * (hidden / kScaleGroup) + col / kThreadsPerGroup] = raw_scale;
                 }
@@ -642,13 +654,17 @@ sm90_bf16_mega_gate_impl(const __grid_constant__ cute::TmaDescriptor tensor_map_
                     const uint32_t qtid = threadIdx.x - kTmaThread - 32;
                     constexpr uint32_t kQuantThreads = kQuantWarps * 32;
                     const uint32_t topk = kTopK + num_shared_experts;
+                    // Larger token tiles prioritize the activation reads and
+                    // quantization before independent padding stores compete
+                    // for LSU issue bandwidth. Keep narrow tiles' shorter path.
+                    if constexpr (kBlockTokens >= WGMMA::M) for_each_tile(quantize_tile);
                     for (uint64_t slot = static_cast<uint64_t>(blockIdx.x) * kQuantThreads + qtid;
                          slot < static_cast<uint64_t>(capacity - num_tokens) * topk;
                          slot += static_cast<uint64_t>(gridDim.x) * kQuantThreads) {
                         topk_idx[static_cast<uint64_t>(num_tokens) * topk + slot] = -1;
                         topk_weights[static_cast<uint64_t>(num_tokens) * topk + slot] = 0.0f;
                     }
-                    for_each_tile(quantize_tile);
+                    if constexpr (kBlockTokens < WGMMA::M) for_each_tile(quantize_tile);
                 } else {
                     for_each_tile([&](const uint32_t tile, const uint32_t iteration) {
                         if (threadIdx.x == kTmaThread)
