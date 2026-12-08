@@ -6,6 +6,16 @@
 
 namespace deep_gemm {
 
+static int get_sm90_mega_gate_prefill_splits(const int token_tiles, const int hidden,
+                                           const int expert_groups, const int num_sms) {
+    using Tile = layout::mega_gate::Sm90PrefillTile;
+    const int limit = std::max(1, num_sms / (expert_groups * token_tiles));
+    int splits = 1;
+    for (int s = 2; s <= limit; ++s)
+        if (hidden % (Tile::kHidden * s) == 0) splits = s;
+    return splits;
+}
+
 static bool use_sm90_bf16_mega_gate_prefill(const int tokens, const int hidden, const int experts) {
     const auto desc = GemmDesc {
         .gemm_type = GemmType::Normal,
@@ -19,9 +29,15 @@ static bool use_sm90_bf16_mega_gate_prefill(const int tokens, const int hidden, 
         .compiled_dims = "nk"
     };
     const auto config = get_best_config<SM90ArchSpec>(desc);
-    // Narrow single-warpgroup GEMMs lose the weight-reuse benefit at smaller
-    // shapes. Keep their persistent projection instead of a token-count cutoff.
-    return config.launch_config.num_math_threads > layout::mega_gate::Sm90RegisterBudget::kWarpgroupThreads;
+    using Tile = layout::mega_gate::Sm90PrefillTile;
+    const int token_tiles = ceil_div(tokens, static_cast<int>(Tile::kTokens));
+    const int expert_groups = experts / Tile::kExperts;
+    // Extend the native heuristic only when an aligned K split can fill the
+    // unused CTA slots. A slightly larger M must not halve the resident grid.
+    const bool has_enough_tiles = token_tiles >= runtime->get_num_sms() / (expert_groups * Tile::kMathWarpgroups);
+    const bool can_split_k = get_sm90_mega_gate_prefill_splits(token_tiles, hidden, expert_groups, runtime->get_num_sms()) > 1;
+    return config.launch_config.num_math_threads > layout::mega_gate::Sm90RegisterBudget::kWarpgroupThreads or
+           (has_enough_tiles and can_split_k);
 }
 
 struct SM90MegaGatePrefillConfig {
@@ -32,10 +48,11 @@ struct SM90MegaGatePrefillConfig {
     int groups;
     int workers;
     int stages;
+    int splits;
 };
 
 static SM90MegaGatePrefillConfig get_sm90_mega_gate_prefill_config(
-        const int tokens, const int experts, const bool fuse) {
+        const int tokens, const int hidden, const int experts, const bool fuse) {
     using Tile = layout::mega_gate::Sm90PrefillTile;
     using Registers = layout::mega_gate::Sm90RegisterBudget;
     // One additional warpgroup serves the TMA warp and routing. Fused calls
@@ -43,12 +60,14 @@ static SM90MegaGatePrefillConfig get_sm90_mega_gate_prefill_config(
     const int quant_warpgroups = fuse ? 3 : 1;
     const int threads = (Tile::kMathWarpgroups + 1 + quant_warpgroups) * Registers::kWarpgroupThreads;
     const int groups = experts / Tile::kExperts;
-    // One CTA per SM is limited by shared memory. All N groups must be resident
-    // together before any of them waits for complete scores.
-    const int workers = std::min(ceil_div(tokens, static_cast<int>(Tile::kTokens)), runtime->get_num_sms() / groups);
+    // Shared memory limits residency to one CTA per SM. Every worker must fit
+    // all N/K producers before any of them waits for complete scores.
+    const int blocks = ceil_div(tokens, static_cast<int>(Tile::kTokens));
+    const int splits = get_sm90_mega_gate_prefill_splits(blocks, hidden, groups, runtime->get_num_sms());
+    const int workers = std::min(blocks, runtime->get_num_sms() / (groups * splits));
     return {quant_warpgroups, static_cast<int>(fuse ? Tile::kFusedMathRegisters : Tile::kMathRegisters),
             static_cast<int>(fuse ? Tile::kQuantRegisters : Tile::kRouterRegisters), threads, groups, workers,
-            static_cast<int>(fuse ? Tile::kFusedStages : Tile::kStages)};
+            static_cast<int>(fuse ? Tile::kFusedStages : Tile::kStages), splits};
 }
 
 static void sm90_bf16_mega_gate_prefill(
@@ -61,27 +80,29 @@ static void sm90_bf16_mega_gate_prefill(
         const int scoring_type, const float scaling) {
     using Tile = layout::mega_gate::Sm90PrefillTile;
     const bool fuse = quant_x.defined();
-    const auto config = get_sm90_mega_gate_prefill_config(tokens, experts, fuse);
+    const auto config = get_sm90_mega_gate_prefill_config(tokens, hidden, experts, fuse);
     DG_HOST_ASSERT(experts % Tile::kExperts == 0 and hidden % (2 * Tile::kHidden) == 0);
     DG_HOST_ASSERT(config.workers > 0 and topk <= Tile::kMaxTopK);
-    const auto logits = torch::empty({tokens, experts}, x.options().dtype(torch::kFloat));
+    // A tail TMA store writes a complete tile, so K slices need padded strides.
+    const int padded_tokens = align(tokens, static_cast<int>(Tile::kTokens));
+    const auto logits = torch::empty({padded_tokens * config.splits, experts}, x.options().dtype(torch::kFloat));
     const auto tx = make_tma_a_desc(cute::UMMA::Major::K, x, tokens, hidden,
                                    Tile::kTokens, Tile::kHidden, hidden, 1, 128);
     const auto tw = make_tma_b_desc(cute::UMMA::Major::K, weight, experts, hidden,
                                    Tile::kExperts, Tile::kHidden, hidden, 1, 128);
-    const auto td = make_tma_cd_desc(logits, tokens, experts, Tile::kTokens / Tile::kMathWarpgroups,
+    const auto td = make_tma_cd_desc(logits, static_cast<int>(logits.size(0)), experts, Tile::kTokens / Tile::kMathWarpgroups,
                                     128 / sizeof(float), experts, 1, 128);
     const auto kernel = jit->compile("sm90_bf16_mega_gate_prefill", std::format(R"(
 #include <deep_gemm/impls/sm90_bf16_mega_gate_prefill.cuh>
 using namespace deep_gemm;
 static void __instantiate_kernel() {{
-    auto ptr = reinterpret_cast<void*>(&sm90_bf16_mega_gate_prefill_impl<{}, {}, {}, {}, {}, {}, {}, {}, {}>);
+    auto ptr = reinterpret_cast<void*>(&sm90_bf16_mega_gate_prefill_impl<{}, {}, {}, {}, {}, {}, {}, {}, {}, {}>);
 }}
 )", experts, hidden, topk, scoring_type, config.stages, config.quant_warpgroups,
-       config.math_registers, config.other_registers, fuse));
+       config.math_registers, config.other_registers, fuse, config.splits));
     jit->launch(kernel, {
         .num_smem_bytes = Tile::kStageBytes * config.stages + (fuse ? Tile::kOutputBytes : 0),
-        .grid_dim = dim3(config.workers * config.groups, 1, 1),
+        .grid_dim = dim3(config.workers * config.groups * config.splits, 1, 1),
         .block_dim = dim3(config.threads, 1, 1),
     }, tx, tw, td, x.const_data_ptr(),
        bias ? bias->const_data_ptr() : nullptr, image_bias ? image_bias->const_data_ptr() : nullptr,

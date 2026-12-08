@@ -53,6 +53,10 @@ def test_sm90_mega_gate():
         (1023, 5120, 384, 6, "sqrtsoftplus"),
         (1024, 5120, 384, 6, "sqrtsoftplus"),
         (129, 256, 132, 32, "identity"),
+        (1985, 5120, 384, 6, "sqrtsoftplus"),
+        (2047, 5120, 384, 6, "sqrtsoftplus"),
+        (2048, 5120, 384, 6, "sqrtsoftplus"),
+        (2049, 5120, 384, 6, "sqrtsoftplus"),
         (4096, 5120, 384, 6, "sqrtsoftplus"),
         (4097, 5120, 384, 6, "sqrtsoftplus"),
         (8193, 5120, 384, 6, "sqrtsoftplus"),
@@ -204,7 +208,7 @@ def test_sm90_mega_gate_decode_scoring_graphs():
         return
     torch.manual_seed(1193)
     torch.set_float32_matmul_precision("highest")
-    for tokens in (33, 129, 257):
+    for tokens in (33, 128, 129, 257):
         x, weight = _inputs(tokens, 5120, 384)
         image = torch.arange(tokens, device="cuda") % 2 == 0
         image_bias = torch.randn(384, device="cuda") * 0.1

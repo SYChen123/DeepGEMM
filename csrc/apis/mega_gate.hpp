@@ -340,23 +340,23 @@ static std::map<std::string, int64_t> get_bf16_mega_gate_config(const int& num_t
             num_topk <= layout::mega_gate::Sm90PrefillTile::kMaxTopK and
             use_sm90_bf16_mega_gate_prefill(num_tokens, hidden, num_routed_experts)) {
             using Tile = layout::mega_gate::Sm90PrefillTile;
-            const auto gate = get_sm90_mega_gate_prefill_config(num_tokens, num_routed_experts, false);
-            const auto fused = get_sm90_mega_gate_prefill_config(num_tokens, num_routed_experts, true);
+            const auto gate = get_sm90_mega_gate_prefill_config(num_tokens, hidden, num_routed_experts, false);
+            const auto fused = get_sm90_mega_gate_prefill_config(num_tokens, hidden, num_routed_experts, true);
             // Plain routing selects this kernel. Remap/shared/random API cases
             // still use the general projection configuration below.
             return {{"block_tokens", Tile::kTokens}, {"block_experts", Tile::kExperts},
                     {"num_stages", Tile::kStages}, {"stages_per_merge", 1},
                     {"num_workers", gate.workers}, {"num_mma_ctas", 1},
-                    {"num_split_k", 1}, {"num_expert_groups", gate.groups},
+                    {"num_split_k", gate.splits}, {"num_expert_groups", gate.groups},
                     {"num_math_warpgroups", Tile::kMathWarpgroups},
                     {"num_gate_warpgroups", gate.threads / 128},
                     {"num_router_warps", gate.threads / 32}, {"num_cluster_ctas", 1},
-                    {"num_threads", gate.threads}, {"num_ctas", gate.workers * gate.groups},
+                    {"num_threads", gate.threads}, {"num_ctas", gate.workers * gate.groups * gate.splits},
                     {"persistent", true}, {"global_persistent", true}, {"swap_operands", false},
                     {"prefill_handoff", true}, {"prefill_single_kernel", true},
                     {"fused_num_threads", fused.threads}, {"fused_num_router_warps", fused.threads / 32},
                     {"fused_num_stages", fused.stages},
-                    {"num_sms", gate.workers * gate.groups}};
+                    {"num_sms", gate.workers * gate.groups * gate.splits}};
         }
         const int router_threads = config.persistent ? config.num_threads - 256 : config.num_threads;
         return {{"block_tokens", config.block_tokens}, {"block_experts", config.block_experts},

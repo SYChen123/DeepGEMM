@@ -74,27 +74,44 @@ static SM90BF16MegaGateConfig get_sm90_bf16_mega_gate_config(
             for (int split = decode_splits * 2; split <= split_limit; split *= 2) {
                 const int workers = num_sms / (expert_groups * split);
                 const int tile = align(ceil_div(num_tokens, workers), kMinTokenTile);
-                if (tile <= max_decode_tile) {
+                const bool removes_padding = tile * ceil_div(num_tokens, tile) <
+                                             decode_tile * ceil_div(num_tokens, decode_tile);
+                // Keep narrow MMA tiles unless a wider tile removes padded rows.
+                if (tile <= max_decode_tile and (tile <= kMmaM or removes_padding)) {
                     decode_splits = split;
                     decode_tile = tile;
                 }
             }
         }
+        if (swap_operands) {
+            const int expert_groups = aligned_experts / kMmaM;
+            const int workers = num_sms / (expert_groups * decode_splits);
+            // Fill spare SM slots without changing token geometry or reducing
+            // the number of independent token workers.
+            if (workers > 1) {
+                const int split_limit = num_sms / (expert_groups * workers);
+                for (int split = decode_splits + 1; split <= split_limit; ++split)
+                    if (hidden % (kBlockK * split) == 0 and
+                        num_sms / (expert_groups * split) == workers)
+                        decode_splits = split;
+            }
+        }
         block_tokens = swap_operands ? decode_tile : kMmaM;
         const int num_token_blocks = ceil_div(num_tokens, block_tokens);
         block_experts = swap_operands ? kMmaM : kAlignment;
-        const int max_splits = swap_operands ? decode_splits : 2;
+        constexpr int kMaxPrefillSplits = 2;
         if (not swap_operands) {
             // Estimate critical-worker work in N64 units, not hardware CTA waves.
             const auto critical_worker_tiles = [&](const int experts) {
-                const int workers = num_sms / (aligned_experts / experts * max_splits);
+                const int workers = num_sms / (aligned_experts / experts * kMaxPrefillSplits);
                 return ceil_div(num_token_blocks, workers) * (experts / kMmaM);
             };
             // Prefer fewer activation replicas without increasing that work estimate.
             if (critical_worker_tiles(192) <= critical_worker_tiles(block_experts))
                 block_experts = 192;
         }
-        num_split_k = select_split_k(aligned_experts / block_experts, max_splits);
+        num_split_k = swap_operands ? decode_splits :
+                      select_split_k(aligned_experts / block_experts, kMaxPrefillSplits);
         const int producers = aligned_experts / block_experts * num_split_k;
         if (swap_operands) {
             num_threads = kDecodeThreads;
