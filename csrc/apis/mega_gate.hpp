@@ -345,7 +345,7 @@ static std::map<std::string, int64_t> get_bf16_mega_gate_config(const int& num_t
             // Plain routing selects this kernel. Remap/shared/random API cases
             // still use the general projection configuration below.
             return {{"block_tokens", Tile::kTokens}, {"block_experts", Tile::kExperts},
-                    {"num_stages", Tile::kStages}, {"stages_per_merge", 1},
+                    {"num_stages", gate.stages}, {"stages_per_merge", 1},
                     {"num_workers", gate.workers}, {"num_mma_ctas", 1},
                     {"num_split_k", gate.splits}, {"num_expert_groups", gate.groups},
                     {"num_math_warpgroups", Tile::kMathWarpgroups},

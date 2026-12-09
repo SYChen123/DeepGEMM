@@ -47,25 +47,41 @@ struct SM90MegaGatePrefillConfig {
     int workers;
     int stages;
     int splits;
+    bool tma_output;
 };
 
 static SM90MegaGatePrefillConfig get_sm90_mega_gate_prefill_config(
         const int tokens, const int hidden, const int experts, const bool fuse) {
     using Tile = layout::mega_gate::Sm90PrefillTile;
     using Registers = layout::mega_gate::Sm90RegisterBudget;
-    // One additional warpgroup serves the TMA warp and routing. Fused calls
-    // provide three more groups for vectorized FP8 conversion and SF reduction.
-    const int quant_warpgroups = fuse ? 3 : 1;
-    const int threads = (Tile::kMathWarpgroups + 1 + quant_warpgroups) * Registers::kWarpgroupThreads;
     const int groups = experts / Tile::kExperts;
-    // Shared memory limits residency to one CTA per SM. Every worker must fit
-    // all N/K producers before any of them waits for complete scores.
     const int blocks = ceil_div(tokens, static_cast<int>(Tile::kTokens));
     const int splits = get_sm90_mega_gate_prefill_splits(blocks, hidden, groups, runtime->get_num_sms());
-    const int workers = std::min(blocks, runtime->get_num_sms() / (groups * splits));
-    return {quant_warpgroups, static_cast<int>(fuse ? Tile::kFusedMathRegisters : Tile::kMathRegisters),
-            static_cast<int>(fuse ? Tile::kQuantRegisters : Tile::kRouterRegisters), threads, groups, workers,
-            static_cast<int>(fuse ? Tile::kFusedStages : Tile::kStages), splits};
+    const int producers = groups * splits;
+    const int workers = std::min(blocks, runtime->get_num_sms() / producers);
+    const int local_rows = ceil_div(blocks, workers) * Tile::kTokens;
+    // Add router groups only when they reduce the longest per-warp row loop.
+    // N96 needs at least 74 entry registers in this compiler: 6 groups fit,
+    // whereas 7/8 groups provide only 72/64 registers at kernel entry.
+    int quant_warpgroups = 1;
+    int route_rounds = ceil_div<int>(local_rows, (Tile::kMathWarpgroups + 2) * 4 * producers);
+    for (int q = 2; q <= 3; ++q) {
+        const int rounds = ceil_div<int>(local_rows, (Tile::kMathWarpgroups + 1 + q) * 4 * producers);
+        if (rounds < route_rounds) { quant_warpgroups = q; route_rounds = rounds; }
+    }
+    if (fuse) quant_warpgroups = 3;
+    const int threads = (Tile::kMathWarpgroups + 1 + quant_warpgroups) * Registers::kWarpgroupThreads;
+    const int other = fuse ? Tile::kQuantRegisters : Tile::kRouterRegisters;
+    const int math = fuse ? Tile::kFusedMathRegisters :
+        (Registers::entry(threads) * (3 + quant_warpgroups) - (1 + quant_warpgroups) * other) / 2 / 8 * 8;
+    const int output_stages = (Tile::kSharedCapacityBytes - Tile::kStaticSharedBytes - Tile::kOutputBytes) / Tile::kStageBytes;
+    // For short K slices, TMA avoids a large scatter-store epilogue. Long
+    // slices retain the input stages that would otherwise hold the C buffer.
+    const bool tma_output = fuse || hidden / (Tile::kHidden * splits) <= 2 * output_stages;
+    const int max_stages = (Tile::kSharedCapacityBytes - Tile::kStaticSharedBytes -
+        (tma_output ? Tile::kOutputBytes : 0)) / Tile::kStageBytes;
+    const int stages = std::min<int>(fuse ? Tile::kFusedStages : Tile::kStages, max_stages);
+    return {quant_warpgroups, math, other, threads, groups, workers, stages, splits, tma_output};
 }
 
 static void sm90_bf16_mega_gate_prefill(
@@ -94,12 +110,12 @@ static void sm90_bf16_mega_gate_prefill(
 #include <deep_gemm/impls/sm90_bf16_mega_gate_prefill.cuh>
 using namespace deep_gemm;
 static void __instantiate_kernel() {{
-    auto ptr = reinterpret_cast<void*>(&sm90_bf16_mega_gate_prefill_impl<{}, {}, {}, {}, {}, {}, {}, {}, {}, {}>);
+    auto ptr = reinterpret_cast<void*>(&sm90_bf16_mega_gate_prefill_impl<{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}>);
 }}
 )", experts, hidden, topk, scoring_type, config.stages, config.quant_warpgroups,
-       config.math_registers, config.other_registers, fuse, config.splits));
+       config.math_registers, config.other_registers, fuse, config.splits, config.tma_output));
     jit->launch(kernel, {
-        .num_smem_bytes = Tile::kStageBytes * config.stages + (fuse ? Tile::kOutputBytes : 0),
+        .num_smem_bytes = Tile::kStageBytes * config.stages + (config.tma_output ? Tile::kOutputBytes : 0),
         .grid_dim = dim3(config.workers * config.groups * config.splits, 1, 1),
         .block_dim = dim3(config.threads, 1, 1),
     }, tx, tw, td, x.const_data_ptr(),

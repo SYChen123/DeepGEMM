@@ -14,7 +14,7 @@
 namespace deep_gemm {
 template <uint32_t kExperts, uint32_t kHidden, uint32_t kTopK, uint32_t kScoringType,
           uint32_t kStages, uint32_t kQuantWgs, uint32_t kMathRegs,
-          uint32_t kQuantRegs, bool kFuse, uint32_t kSplits>
+          uint32_t kQuantRegs, bool kFuse, uint32_t kSplits, bool kTmaOutput>
 CUTLASS_GLOBAL void __launch_bounds__((3 + kQuantWgs) * 128, 1)
 sm90_bf16_mega_gate_prefill_impl(
     const __grid_constant__ cute::TmaDescriptor tensor_map_x,
@@ -67,7 +67,7 @@ sm90_bf16_mega_gate_prefill_impl(
     if (tid == kMathThreads) {
         cute::prefetch_tma_descriptor(&tensor_map_x);
         cute::prefetch_tma_descriptor(&tensor_map_w);
-        if constexpr (kFuse) cute::prefetch_tma_descriptor(&tensor_map_d);
+        if constexpr (kTmaOutput) cute::prefetch_tma_descriptor(&tensor_map_d);
         #pragma unroll
         for (uint32_t s = 0; s < kStages; ++s) {
             full[s].init(1);
@@ -120,7 +120,7 @@ sm90_bf16_mega_gate_prefill_impl(
                     if (lane == 0) empty[(iteration * kBlocks + last) % kStages].arrive();
                 #pragma unroll
                 for (auto& v : accum) ptx::warpgroup_fence_operand(v);
-                if constexpr (kFuse) {
+                if constexpr (kTmaOutput) {
                     auto* output = score_output + wg * WGMMA::M * kN;
                     const uint32_t row = w * 16 + lane / 4, col = lane % 4 * 2;
                     const auto physical = [](uint32_t row, uint32_t col) {
@@ -162,12 +162,10 @@ sm90_bf16_mega_gate_prefill_impl(
     } else {
         cutlass::arch::warpgroup_reg_dealloc<kQuantRegs>();
         if (warp == kMathWarps && lane == 0) {
-            for (uint32_t tile = worker; tile < tiles; tile += workers) {
-                auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) +
-                    tile * layout::mega_gate::kScoreBarrierLineBytes);
-                if (producer == 0) ScoreBarrier::init(score_barrier);
-                else ScoreBarrier::wait_init(score_barrier);
-            }
+            auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) +
+                worker * layout::mega_gate::kScoreBarrierLineBytes);
+            if (producer == 0) ScoreBarrier::init(score_barrier);
+            else ScoreBarrier::wait_init(score_barrier);
         }
         if (warp == kTmaWarp) {
             for (uint32_t tile = worker; tile < tiles; tile += workers) {
@@ -252,17 +250,17 @@ sm90_bf16_mega_gate_prefill_impl(
     } else {
         cutlass::arch::warpgroup_reg_alloc<kEntry>();
     }
-    // Publish each partial N tile after its global stores complete. The assigned
-    // token warp reduces all K slices before nonlinear scoring and Top-K.
-    for (uint32_t tile = worker; tile < tiles; tile += workers) {
-        const uint32_t token_base = tile * kM;
-        auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) + tile * layout::mega_gate::kScoreBarrierLineBytes);
-        if (tid == 0) {
-            ScoreBarrier::arrive(score_barrier);
-            ScoreBarrier::wait(score_barrier);
-        }
-        __syncthreads();
-        for (uint32_t row = warp * kProducers + producer; row < kM; row += (kThreads / 32) * kProducers) {
+    // This phase starts after every local MMA/quantization task completed.
+    // One release/acquire per worker publishes all its disjoint token tiles.
+    auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) +
+        worker * layout::mega_gate::kScoreBarrierLineBytes);
+    if (tid == 0) { ScoreBarrier::arrive(score_barrier); ScoreBarrier::wait(score_barrier); }
+    __syncthreads();
+    const uint32_t local_tiles = (tiles-worker+workers-1)/workers;
+    for (uint32_t local_row = warp*kProducers+producer; local_row < local_tiles*kM;
+         local_row += (kThreads/32)*kProducers) {
+            const uint32_t tile = worker+(local_row/kM)*workers;
+            const uint32_t token_base = tile*kM, row = local_row%kM;
             const uint32_t token = token_base + row;
             if (token >= tokens) continue;
             if (mask != nullptr && not mask[token]) {
@@ -295,8 +293,6 @@ sm90_bf16_mega_gate_prefill_impl(
                 gate::store_topk_token<kTopK, false, false>(token, lane, kExperts, 0, 0, scaling,
                     0, 0, nullptr, nullptr, nullptr, ids, nullptr, weights, selected, value);
             }
-        }
-        __syncthreads();
     }
 #else
     DG_DEVICE_ASSERT(false && "SM90 prefill gate requires SM90a");
