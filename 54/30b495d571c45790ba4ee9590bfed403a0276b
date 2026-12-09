@@ -1,0 +1,64 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5430b495d571c45790ba4ee9590bfed403a0276b",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0620b43587467d": 9,
+    "t_0bdc944e7c4cff": 1,
+    "t_0c9520152b6e6d": 1,
+    "t_160a60bac260b5": 8,
+    "t_19df1844c4e7e7": 1,
+    "t_2111007fe22aeb": 1,
+    "t_21bc71c8a6cc4b": 11,
+    "t_24d2ef8cbe0f5c": 1,
+    "t_28a61089cf2180": 1,
+    "t_3248d1b6761891": 1,
+    "t_368b458ecaffe3": 8,
+    "t_3ca3bda1578800": 1,
+    "t_3ff37140180b17": 10,
+    "t_458af79fb51e49": 1,
+    "t_474e5cbcebcd68": 9,
+    "t_4abac67ab291cd": 1,
+    "t_4ac6def8369418": 1,
+    "t_5a8423d63f86ac": 1,
+    "t_5c331d5145c1d1": 8,
+    "t_671294f755e0a2": 1,
+    "t_6aa4a19398b4c1": 9,
+    "t_6f887ce4efb6c7": 1,
+    "t_722de6e873faa1": 9,
+    "t_72d284d9ce0c07": 1,
+    "t_7456aa9a5c028d": 1,
+    "t_74f9f40ea67463": 1,
+    "t_75e7ea6474fd96": 10,
+    "t_7ddda5bb563350": 1,
+    "t_849f479cb38637": 8,
+    "t_851389dbefa523": 9,
+    "t_913d467f2599d9": 9,
+    "t_96b77b822be720": 1,
+    "t_9fea541c0d5e67": 11,
+    "t_a70686d2c01902": 1,
+    "t_aeb781e6fe9816": 8,
+    "t_b388d09537454c": 1,
+    "t_cc1351be704bcf": 1,
+    "t_d6d4bfafcdb97e": 1,
+    "t_dee7f6f4c16d61": 1,
+    "t_df960463df9bf9": 9,
+    "t_e8196f6cefda18": 12,
+    "t_e8bb6e722fde59": 1,
+    "t_ec41ca39c10de6": 1,
+    "t_ecdf8f063028d4": 8,
+    "t_eec522eed0d755": 1
+  }
+}

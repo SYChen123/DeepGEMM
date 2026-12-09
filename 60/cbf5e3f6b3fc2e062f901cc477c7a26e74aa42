@@ -12,6 +12,15 @@ tests/test_sm90_mega_gate.py
   s_4a96c03a17d84c::t_5c72f68b325f9c 211
 csrc/jit_kernels/impls/sm90_bf16_mega_gate.hpp
   s_4a96c03a17d84c::t_5c72f68b325f9c 77-80,86-98,102,106,113-114
+  s_4a96c03a17d84c::t_ecbb47b76f926e 54,59,83-85,164
+  s_4a96c03a17d84c::t_1422bb00a4f19b 65-66,69-76,81-82,99-100,161
+deep_gemm/include/deep_gemm/scheduler/mega_gate.cuh
+  s_4a96c03a17d84c::t_ecbb47b76f926e 11,16
+deep_gemm/include/deep_gemm/layout/mega_gate.cuh
+  s_4a96c03a17d84c::t_ecbb47b76f926e 25-26
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_1422bb00a4f19b 154,160-162,164-165,167,538-540,542-550,563,694-705,707-709,711-712,714-720,724-726
+  s_4a96c03a17d84c::t_ecbb47b76f926e 163,166,541,676,706,710,713,721-723,727
 ---
 {
   "schema_version": "authorship/3.0.0",
