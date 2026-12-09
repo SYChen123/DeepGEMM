@@ -1,0 +1,28 @@
+tests/test_sm90_mega_gate.py
+  s_4a96c03a17d84c::t_f72b8ddd0ce066 231-247,479
+  s_4a96c03a17d84c::t_8bec504324b416 230
+deep_gemm/include/deep_gemm/impls/sm90_mega_gate_prefill_scoring.cuh
+  s_4a96c03a17d84c::t_1e8b7b7d9117a0 25,30
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_1e8b7b7d9117a0 15,168,503-522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "99c354a7a38f9719334f3edf26f1ee053011ab31",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1e8b7b7d9117a0": 7,
+    "t_f72b8ddd0ce066": 7
+  }
+}
