@@ -122,7 +122,7 @@ static torch::Tensor get_score_barriers(const torch::TensorOptions& options, con
  *     num_shared_experts             int
  *     routed_scaling_factor          float
  *     ep_rank                        int
- *     scoring_func                   "sqrtsoftplus"
+ *     scoring_func                   "sqrtsoftplus"; SM90 also supports "sigmoid" and "identity"
  *     mask                           [T] bool | None
  *     bias                           [E] FP32 | None
  *     image_bias                     [E] FP32 | None
@@ -290,7 +290,7 @@ bf16_mega_gate(const torch::Tensor& x,
             return {topk_idx, topk_weights};
         }
         const auto num_token_blocks = ceil_div(num_tokens, config.block_tokens);
-        const auto num_scratch_bytes = mega_gate_layout::Workspace<>::get_num_scratch_bytes(
+        const auto num_scratch_bytes = mega_gate_layout::SM90Workspace<>::get_num_scratch_bytes(
             num_token_blocks, config.num_split_k, config.block_tokens, num_aligned_experts);
         const auto scratch = torch::empty({static_cast<int64_t>(num_scratch_bytes)}, x.options().dtype(torch::kByte));
         const bool needs_score_barriers = config.cluster_ctas == 1;
@@ -393,6 +393,9 @@ static std::map<std::string, int64_t> get_bf16_mega_gate_config(const int& num_t
 
 #if !defined(DG_USE_TVM_FFI) && !defined(DG_USE_TORCH_LIBRARY)
 static void register_apis(pybind11::module_& m) {
+    m.def("get_bf16_mega_gate_config", &get_bf16_mega_gate_config,
+          py::arg("num_tokens"), py::arg("hidden"),
+          py::arg("num_routed_experts"), py::arg("num_topk"));
     m.def("bf16_mega_gate", &bf16_mega_gate,
           py::arg("x"), py::arg("weight"), py::arg("num_topk"),
           py::arg("use_shared_as_routed"), py::arg("num_shared_experts"),
