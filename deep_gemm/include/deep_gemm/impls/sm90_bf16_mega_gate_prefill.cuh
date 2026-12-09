@@ -14,7 +14,8 @@
 namespace deep_gemm {
 template <uint32_t kExperts, uint32_t kHidden, uint32_t kTopK, uint32_t kScoringType,
           uint32_t kStages, uint32_t kQuantWgs, uint32_t kMathRegs,
-          uint32_t kQuantRegs, bool kFuse, uint32_t kSplits, bool kTmaOutput>
+          uint32_t kQuantRegs, bool kFuse, uint32_t kSplits, bool kTmaOutput,
+          bool kSharedQuant, uint32_t kLoaderRegs>
 CUTLASS_GLOBAL void __launch_bounds__((3 + kQuantWgs) * 128, 1)
 sm90_bf16_mega_gate_prefill_impl(
     const __grid_constant__ cute::TmaDescriptor tensor_map_x,
@@ -39,10 +40,13 @@ sm90_bf16_mega_gate_prefill_impl(
     constexpr uint32_t kTmaWarp = kMathWarps + 2;
     constexpr uint32_t kWaves = kExperts / 128, kVec = Tile::kQuantVectorElements, kScaleThreads = 128 / kVec;
     constexpr uint32_t kQuantThreads = kThreads - kMathThreads - 32;
+    constexpr uint32_t kRowsPerNGroup = (kM + kGroups - 1) / kGroups;
+    static_assert(!kSharedQuant || (kFuse && kQuantWgs > 0 && kBlocks % 2 == 0 &&
+        kStages % (2 * kQuantWgs) == 0 && kRowsPerNGroup * kScaleThreads <= 128));
     static_assert(kExperts % kN == 0 && kExperts % 128 == 0 && kHidden % 128 == 0);
     static_assert(kSplits > 0 && kHidden % (kK * kSplits) == 0);
     static_assert(kStages <= 16 && kTopK <= 8);
-    static_assert(2 * kMathRegs + (1 + kQuantWgs) * kQuantRegs <= kEntry * (3 + kQuantWgs));
+    static_assert(2 * kMathRegs + kLoaderRegs + kQuantWgs * kQuantRegs <= kEntry * (3 + kQuantWgs));
     static_assert(kMathRegs > kEntry and kQuantRegs < kEntry);
     using WGMMA = typename mma::sm90::BF16MMASelector<kN>::type;
     static_assert(WGMMA::kNumAccum + 5 <= kEntry);
@@ -71,7 +75,7 @@ sm90_bf16_mega_gate_prefill_impl(
         #pragma unroll
         for (uint32_t s = 0; s < kStages; ++s) {
             full[s].init(1);
-            empty[s].init(kMathWarps);
+            empty[s].init(kMathWarps + (kSharedQuant ? 4 : 0));
         }
         cutlass::arch::fence_barrier_init();
     }
@@ -160,7 +164,10 @@ sm90_bf16_mega_gate_prefill_impl(
             }
         }
     } else {
-        cutlass::arch::warpgroup_reg_dealloc<kQuantRegs>();
+        if constexpr (kSharedQuant) {
+            if (warp < kMathWarps + 4) cutlass::arch::warpgroup_reg_dealloc<kLoaderRegs>();
+            else cutlass::arch::warpgroup_reg_dealloc<kQuantRegs>();
+        } else cutlass::arch::warpgroup_reg_dealloc<kQuantRegs>();
         if (warp == kMathWarps && lane == 0) {
             auto* score_barrier = reinterpret_cast<uint64_t*>(reinterpret_cast<uint8_t*>(barriers) +
                 worker * layout::mega_gate::kScoreBarrierLineBytes);
@@ -184,6 +191,88 @@ sm90_bf16_mega_gate_prefill_impl(
                         stage_index = stage_index == kStages - 1 ? 0 : stage_index + 1;
                         pipeline_phase ^= stage_index == 0;
                     }
+                }
+            }
+        } else if constexpr (kSharedQuant) {
+            if (warp >= kMathWarps + 4) {
+                const uint32_t qtid = tid - kMathThreads - 128;
+                const uint32_t qgroup = qtid / 128, local = qtid % 128;
+                const uint32_t row_in_group = local / kScaleThreads;
+                const uint32_t row = group * kRowsPerNGroup + row_in_group;
+                const uint32_t within = (local % kScaleThreads) * kVec;
+                constexpr uint32_t kVecsPerToken = kHidden / kVec;
+                // The global K stream continues across persistent tiles. Track
+                // its pair offset to keep each physical slot's quant owner fixed.
+                uint32_t ownership_phase = 0;
+                for (uint32_t tile = worker; tile < tiles; tile += workers) {
+                    const uint32_t token_base = tile * kM, token = token_base + row;
+                    const uint32_t base_stage = stage_index, base_phase = pipeline_phase;
+                    const uint32_t first = 2 * ((qgroup + kQuantWgs - ownership_phase) % kQuantWgs);
+                    stage_index = (base_stage + first) % kStages;
+                    pipeline_phase = base_phase ^ (base_stage + first >= kStages);
+                    for (uint32_t kb = first; kb < kBlocks; kb += 2 * kQuantWgs) {
+                        const uint32_t stage = stage_index, next = (stage + 1) % kStages;
+                        full[stage].wait(pipeline_phase);
+                        full[next].wait(pipeline_phase ^ (next == 0));
+                        const bool valid = row_in_group < kRowsPerNGroup && row < kM && token < tokens;
+                        uint4 bits[kVec / 8]{};
+                        if (row_in_group < kRowsPerNGroup && row < kM) {
+                            #pragma unroll
+                            for (uint32_t i = 0; i < kVec / 8; ++i) {
+                                const uint32_t logical = within + i * 8;
+                                const uint32_t source = ((stage + logical / kK) % kStages) * kM * kK +
+                                    ((row * kK + logical % kK) ^ ((row & 7) * 8));
+                                asm volatile("ld.shared.v4.u32 {%0,%1,%2,%3},[%4];"
+                                    : "=r"(bits[i].x),"=r"(bits[i].y),"=r"(bits[i].z),"=r"(bits[i].w)
+                                    : "r"(static_cast<uint32_t>(__cvta_generic_to_shared(sx + source))) : "memory");
+                            }
+                        }
+                        #pragma unroll
+                        for (uint32_t i = 0; i < kVec / 8; ++i)
+                            asm volatile("" :: "r"(bits[i].x),"r"(bits[i].y),"r"(bits[i].z),"r"(bits[i].w) : "memory");
+                        // Pin the shared reads before release, order them against
+                        // the next TMA overwrite, then quantize from registers.
+                        cute::tma_store_fence();
+                        __syncwarp();
+                        if (lane == 0) { empty[stage].arrive(); empty[next].arrive(); }
+                        const uint32_t col = ((split * kBlocks + kb) * kK + within) / kVec;
+                        const auto* pairs = reinterpret_cast<const __nv_bfloat162*>(bits);
+                        auto paired_max = __floats2bfloat162_rn(0, 0);
+                        #pragma unroll
+                        for (uint32_t i = 0; i < kVec / 2; ++i)
+                            paired_max = __hmax2(paired_max, __habs2(pairs[i]));
+                        const float2 maximum = __bfloat1622float2(paired_max);
+                        const float amax = math::warp_reduce<kScaleThreads, false>(fmaxf(maximum.x, maximum.y), math::ReduceMax<float>{});
+                        const float scale = fmaxf(amax, 1e-10f) / 448.0f;
+                        const float inv_scale = 1.0f / scale;
+                        uint32_t words[kVec / 4];
+                        #pragma unroll
+                        for (uint32_t i = 0; i < kVec / 4; ++i) {
+                            const float2 lo = __bfloat1622float2(pairs[2 * i]);
+                            const float2 hi = __bfloat1622float2(pairs[2 * i + 1]);
+                            const auto a = __nv_cvt_float2_to_fp8x2(make_float2(lo.x * inv_scale, lo.y * inv_scale), __NV_SATFINITE, __NV_E4M3);
+                            const auto b = __nv_cvt_float2_to_fp8x2(make_float2(hi.x * inv_scale, hi.y * inv_scale), __NV_SATFINITE, __NV_E4M3);
+                            words[i] = static_cast<uint32_t>(a) | static_cast<uint32_t>(b) << 16;
+                        }
+                        if (valid) {
+                            #pragma unroll
+                            for (uint32_t v = 0; v < kVec / 16; ++v)
+                                reinterpret_cast<uint4*>(quant_x)[(static_cast<uint64_t>(token) * kVecsPerToken + col) * (kVec / 16) + v] =
+                                    make_uint4(words[v*4], words[v*4+1], words[v*4+2], words[v*4+3]);
+                            if (col % kScaleThreads == 0)
+                                quant_sf[static_cast<uint64_t>(token) * (kHidden / 128) + col / kScaleThreads] = scale;
+                        }
+                        pipeline_phase ^= stage + 2 * kQuantWgs >= kStages;
+                        stage_index = (stage + 2 * kQuantWgs) % kStages;
+                    }
+                    stage_index = (base_stage + kBlocks) % kStages;
+                    pipeline_phase = base_phase ^ (((base_stage + kBlocks) / kStages) & 1);
+                    ownership_phase = (ownership_phase + kBlocks / 2) % kQuantWgs;
+                }
+                const uint32_t qcta = blockIdx.x * (kQuantWgs * 128) + qtid;
+                for (uint64_t slot = static_cast<uint64_t>(tokens) * kTopK + qcta;
+                     slot < static_cast<uint64_t>(capacity) * kTopK; slot += gridDim.x * (kQuantWgs * 128)) {
+                    ids[slot] = -1; weights[slot] = 0;
                 }
             }
         } else if constexpr (kFuse) {

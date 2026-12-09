@@ -356,6 +356,11 @@ static std::map<std::string, int64_t> get_bf16_mega_gate_config(const int& num_t
                     {"prefill_handoff", true}, {"prefill_single_kernel", true},
                     {"fused_num_threads", fused.threads}, {"fused_num_router_warps", fused.threads / 32},
                     {"fused_num_stages", fused.stages},
+                    {"fused_shared_quantization", fused.shared_quant},
+                    {"fused_num_quant_warps", fused.quant_warpgroups * 4 + (fused.shared_quant ? 0 : 3)},
+                    {"fused_math_registers", fused.math_registers},
+                    {"fused_loader_registers", fused.loader_registers},
+                    {"fused_quant_registers", fused.other_registers},
                     {"num_sms", gate.workers * gate.groups * gate.splits}};
         }
         const int router_threads = config.persistent ? config.num_threads - 256 : config.num_threads;

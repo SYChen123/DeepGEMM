@@ -72,6 +72,10 @@ struct Sm90PrefillTile {
     static constexpr uint32_t kMathRegisters = 192;
     static constexpr uint32_t kFusedMathRegisters = 128;
     static constexpr uint32_t kQuantRegisters = 56;
+    static constexpr uint32_t kSharedQuantRegisters = 72;
+    static constexpr uint32_t kLoaderRegisters = 48;
+    // Amortize a shared pipeline's startup with at least two SF128 pairs/WG.
+    static constexpr uint32_t kMinSharedPairsPerWarpgroup = 2;
     static constexpr uint32_t kRouterRegisters = 64;
     static constexpr uint32_t kQuantVectorElements = 32;
     static constexpr uint32_t kSharedCapacityBytes = 232448;

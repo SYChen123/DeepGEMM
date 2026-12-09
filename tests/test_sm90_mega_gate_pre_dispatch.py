@@ -120,12 +120,10 @@ def test_sm90_gate_pre_dispatch():
 
 
 @torch.no_grad()
-def test_sm90_gate_pre_dispatch_graphs():
-    if not available():
-        return
+def _check_pre_dispatch_graphs(token_counts):
     torch.manual_seed(919)
     graphs, fixtures = [], []
-    for t in (32, 129, 4096, 8193):
+    for t in token_counts:
         args, kwargs, buffers = fixture(t)
         a, b = buffers(), buffers()
         run(args, kwargs, a, True)  # Warm the JIT on the main stream.
@@ -149,6 +147,37 @@ def test_sm90_gate_pre_dispatch_graphs():
         for args, kwargs, a, b in fixtures:
             run(args, kwargs, b, False)
             check(a, b, args[0].shape[0], args, kwargs)
+
+
+def test_sm90_gate_pre_dispatch_graphs():
+    if available():
+        _check_pre_dispatch_graphs((32, 129, 4096, 8193))
+
+
+def test_sm90_gate_pre_dispatch_shared_pipeline():
+    if not available():
+        return
+    sms, pdl = deep_gemm.get_num_sms(), deep_gemm.get_pdl()
+    config = deep_gemm.get_bf16_mega_gate_config(16384, 5120, 384, 6)
+    if not config.get("fused_shared_quantization", False):
+        print("SHARED_PIPELINE_SKIPPED: launch does not use shared quantization", flush=True)
+        return
+    try:
+        for budget in sorted({128, sms}):
+            deep_gemm.set_num_sms(budget)
+            for tokens in (16384, 16385):
+                config = deep_gemm.get_bf16_mega_gate_config(tokens, 5120, 384, 6)
+                tiles = math.ceil(tokens / config["block_tokens"])
+                rounds = math.ceil(tiles / config["num_workers"])
+                assert config.get("prefill_handoff") and config.get("fused_shared_quantization")
+                assert rounds >= 4, (tokens, config, rounds)
+                print("SHARED_PIPELINE_GEOMETRY", tokens, budget, rounds, config, flush=True)
+            for enabled in (False, True):
+                deep_gemm.set_pdl(enabled)
+                _check_pre_dispatch_graphs((16384, 16385))
+    finally:
+        deep_gemm.set_num_sms(sms)
+        deep_gemm.set_pdl(pdl)
 
 
 @torch.no_grad()
@@ -193,6 +222,7 @@ def test_sm90_gate_pre_dispatch_pdl():
 if __name__ == "__main__":
     test_sm90_gate_pre_dispatch()
     test_sm90_gate_pre_dispatch_graphs()
+    test_sm90_gate_pre_dispatch_shared_pipeline()
     test_sm90_gate_pre_dispatch_quantization_bits()
     test_sm90_gate_pre_dispatch_scoring()
     test_sm90_gate_pre_dispatch_pdl()
