@@ -32,12 +32,10 @@ static bool use_sm90_bf16_mega_gate_prefill(const int tokens, const int hidden, 
     using Tile = layout::mega_gate::Sm90PrefillTile;
     const int token_tiles = ceil_div(tokens, static_cast<int>(Tile::kTokens));
     const int expert_groups = experts / Tile::kExperts;
-    // Extend the native heuristic only when an aligned K split can fill the
-    // unused CTA slots. A slightly larger M must not halve the resident grid.
-    const bool has_enough_tiles = token_tiles >= runtime->get_num_sms() / (expert_groups * Tile::kMathWarpgroups);
+    // Aligned partitions fill otherwise idle producers even if the native
+    // GEMM chooser uses one math WG. Decode remains governed by swap admission.
     const bool can_split_k = get_sm90_mega_gate_prefill_splits(token_tiles, hidden, expert_groups, runtime->get_num_sms()) > 1;
-    return config.launch_config.num_math_threads > layout::mega_gate::Sm90RegisterBudget::kWarpgroupThreads or
-           (has_enough_tiles and can_split_k);
+    return config.launch_config.num_math_threads > layout::mega_gate::Sm90RegisterBudget::kWarpgroupThreads or can_split_k;
 }
 
 struct SM90MegaGatePrefillConfig {
