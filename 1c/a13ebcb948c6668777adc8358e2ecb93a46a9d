@@ -1,0 +1,48 @@
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_d2c3ed8645db37 657-660,667
+  s_4a96c03a17d84c::t_38bfaf81151dc0 290,305-308,310-314,316-323,327,329-336,339-343
+  h_a03120ac5f9110 217,512-513,545,564-569,572-574,576-587,589-592,594-597,605-608,611-612,615,691,699-705,748-749
+  s_4a96c03a17d84c::t_813f12fcd0c46c 117,144,149,151,392-394,397-399,441,478-479,483
+  s_4a96c03a17d84c::t_e85f17c4ec0a47 188,190-191,193,198,202
+  s_4a96c03a17d84c::t_6c1b7bb900cf79 192,194-197
+  s_4a96c03a17d84c::t_5f9d5b26e10c51 267
+csrc/jit_kernels/impls/sm90_bf16_mega_gate.hpp
+  s_4a96c03a17d84c::t_e85f17c4ec0a47 33,153,155
+  s_4a96c03a17d84c::t_b5f747b6f3ad33 37,39-42,44-53,55-58,60-64,67-68,101,104-105,107,109-110,115,116-120,123-124,126-127,129-147,149-151,162
+  s_4a96c03a17d84c::t_5f9d5b26e10c51 156-159
+tests/test_sm90_mega_gate.py
+  s_837874f3b2405a::t_5dbc4f3c377843 44-52,171,174,176,178-182,192-199,201,205-210,212-233,462-471,482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ca13ebcb948c6668777adc8358e2ecb93a46a9d",
+  "prompts": {},
+  "humans": {
+    "h_a03120ac5f9110": {
+      "author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    },
+    "s_837874f3b2405a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eeb2-4cac-7272-b132-8d2c72ec8d1f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_38bfaf81151dc0": 9,
+    "t_d2c3ed8645db37": 11
+  }
+}

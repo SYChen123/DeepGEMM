@@ -1,0 +1,22 @@
+csrc/jit_kernels/impls/sm90_bf16_mega_gate_prefill.hpp
+  s_4a96c03a17d84c::t_b1fc0b6d636735 35-36,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b0f39d8fd40ec4fc35854c0931707c90b527c950",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b1fc0b6d636735": 13
+  }
+}

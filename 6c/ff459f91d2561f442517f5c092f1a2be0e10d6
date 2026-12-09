@@ -1,0 +1,87 @@
+sgl_deep_gemm/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 527-534
+csrc/apis/sm90_fused_mega.hpp
+  s_4a96c03a17d84c::t_0d27b5788f2bfe 4
+  s_4a96c03a17d84c::t_83866315647fc6 1,5,6,7,16,17
+tests/test_sm90_mxfp4_weights.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-71
+deep_gemm/mega/sm90_fused.py
+  s_4a96c03a17d84c::t_83866315647fc6 5,7,11
+deep_gemm/include/deep_gemm/common/sm90_mxfp4_decode.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-150
+deep_gemm/include/deep_gemm/comm/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-106
+deep_gemm/include/deep_gemm/scheduler/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1
+csrc/torch_library_api.cpp
+  s_4a96c03a17d84c::t_c7359bfadde9c1 28,683,701-702,713-714,729,744,746,800-801
+scripts/bench_sm90_w4a8_megamoe.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-500
+deep_gemm/include/deep_gemm/impls/sm90_fp8_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1
+csrc/jit_kernels/impls/sm90_fp8_fused_mega_moe.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1
+deep_gemm/include/deep_gemm/mma/sm90.cuh
+  s_4a96c03a17d84c::t_d598034c542543 301-339
+csrc/jit_kernels/heuristics/sm90_fused_mega_moe.hpp
+  s_4a96c03a17d84c::t_83866315647fc6 1
+deep_gemm/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 497-504
+deep_gemm/include/deep_gemm/comm/sm90_fused_barrier_timeout.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1-40
+deep_gemm/mega/__init__.py
+  s_4a96c03a17d84c::t_0fd1fd248ae48a 458-463
+  s_4a96c03a17d84c::t_c7359bfadde9c1 457,464
+deep_gemm/mega/mxfp4.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-18,21-119,121-368,370-379,384-414,416-423,452-463,465-512
+deep_gemm/include/deep_gemm/layout/sm90_fused_mega_moe.cuh
+  s_4a96c03a17d84c::t_83866315647fc6 1
+csrc/python_api.cpp
+  s_4a96c03a17d84c::t_d598034c542543 16,48
+scripts/sm90_megamoe_trace.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-137
+tests/test_sm90_fused_mxfp4.py
+  s_4a96c03a17d84c::t_83866315647fc6 1-241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6cff459f91d2561f442517f5c092f1a2be0e10d6",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04939cc847c67a": 7,
+    "t_0d27b5788f2bfe": 7,
+    "t_0fd1fd248ae48a": 7,
+    "t_284ce0adfb011d": 7,
+    "t_29fe567af16206": 7,
+    "t_3132730794e8e7": 7,
+    "t_37db6814d6ee42": 7,
+    "t_3b68ee4c15a89d": 7,
+    "t_4bbb7aea51fcd0": 7,
+    "t_59bc243009a4a9": 7,
+    "t_71493302a80b70": 7,
+    "t_78843f5234c014": 7,
+    "t_7be5676c14f214": 7,
+    "t_83866315647fc6": 6,
+    "t_8ddc2bb3f26392": 7,
+    "t_9320b8142e2bfd": 7,
+    "t_ad30fdeff7248e": 7,
+    "t_b99d978496d458": 7,
+    "t_bb5ae4c3542177": 7,
+    "t_c7359bfadde9c1": 7,
+    "t_d598034c542543": 6,
+    "t_dd8febec4ee719": 7,
+    "t_e358ba8ff28c13": 7,
+    "t_e49b0a42457837": 7
+  }
+}
