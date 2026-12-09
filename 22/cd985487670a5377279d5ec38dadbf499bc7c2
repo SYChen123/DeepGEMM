@@ -1,0 +1,24 @@
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate.cuh
+  s_4a96c03a17d84c::t_d2c3ed8645db37 657-660,667
+  s_4a96c03a17d84c::t_38bfaf81151dc0 290,305-308,310-314,316-323,327,329-336,339-343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22cd985487670a5377279d5ec38dadbf499bc7c2",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_38bfaf81151dc0": 9,
+    "t_d2c3ed8645db37": 11
+  }
+}
