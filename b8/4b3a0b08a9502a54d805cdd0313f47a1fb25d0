@@ -1,0 +1,40 @@
+csrc/jit_kernels/impls/sm90_bf16_mega_gate_prefill.hpp
+  s_4a96c03a17d84c::t_74fe53635de42c 77-78,82-83
+  s_4a96c03a17d84c::t_64229d62d9af5d 51-52,79-81,84-97,100-103,132,135-136
+deep_gemm/include/deep_gemm/layout/mega_gate.cuh
+  s_4a96c03a17d84c::t_64229d62d9af5d 75-78
+csrc/apis/mega_gate.hpp
+  s_4a96c03a17d84c::t_64229d62d9af5d 359,361-363
+  s_4a96c03a17d84c::t_acbfc14905f85b 360
+tests/test_sm90_mega_gate_pre_dispatch.py
+  s_4a96c03a17d84c::t_91b8839b10c6cf 123,126,152-182,225
+deep_gemm/include/deep_gemm/impls/sm90_bf16_mega_gate_prefill.cuh
+  s_4a96c03a17d84c::t_64229d62d9af5d 17-18,44,78,167,169-170,196,206,215,220,225-226,228-230,232,235-236,241,267,271,276
+  s_4a96c03a17d84c::t_74fe53635de42c 43,45,49,168
+  s_4a96c03a17d84c::t_354031541283f7 197-203,207-214,216-219,221-224,227,231,237-240,242-266,268-270,272-275
+  s_4a96c03a17d84c::t_acbfc14905f85b 204-205,233-234
+  s_4a96c03a17d84c::t_c03f78756643a6 277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b84b3a0b08a9502a54d805cdd0313f47a1fb25d0",
+  "prompts": {},
+  "sessions": {
+    "s_4a96c03a17d84c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a8f-d7e4-7041-9c79-41433b35d05a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "SYChen123 <csy512356@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_354031541283f7": 16,
+    "t_64229d62d9af5d": 16,
+    "t_74fe53635de42c": 16,
+    "t_91b8839b10c6cf": 16,
+    "t_acbfc14905f85b": 16
+  }
+}
